@@ -50,6 +50,8 @@ Listadas en [`env.example`](env.example). Copialo a `backend/.env`.
 | `MCP_SERVER_URL` | `https://mcp.invertironline.com` | Servidor MCP. |
 | `MCP_OAUTH_CALLBACK_PORT` | `8765` | Puerto del callback local de `npm run login`. |
 | `MOCK_ACCESS_MODE` | vacío | `confirm` hace que `/execute/validate` devuelva `confirmation_url`. |
+| `AZURE_STORAGE_CONNECTION_STRING` | vacío | Si está, las trazas se guardan en Azure Blob Storage (`<id>.json`) y sobreviven a un reinicio. Vacío: en memoria. |
+| `TRACE_CONTAINER` | `traces` | Container de las trazas. Se crea si no existe. |
 
 ## Rutas
 
@@ -60,7 +62,7 @@ Listadas en [`env.example`](env.example). Copialo a `backend/.env`.
 | `POST /recommend` | `src/routes/recommend.ts` → `src/recommender/` | Mock |
 | `POST /stress` | `src/routes/stress.ts` | Mock |
 | `POST /execute/validate`, `/execute/ddjj`, `/execute/confirm`, `GET /execute/status/:id` | `src/routes/execute.ts` | Mock |
-| `GET /traces/:id` | `src/routes/traces.ts` | Real (en memoria) |
+| `GET /traces/:id` | `src/routes/traces.ts` | Real (en memoria; con `AZURE_STORAGE_CONNECTION_STRING`, también en Azure Blob Storage) |
 
 Los mocks (`src/mocks/`) son los del frontend portados: guardan estado en memoria, así el flujo recomendar → validar → DDJJ → confirmar → estado → traza funciona entero. Para reemplazar uno, cambiá el handler de su archivo en `src/routes/`.
 
@@ -73,7 +75,8 @@ src/
   config.ts         variables de entorno
   contracts.ts      copia exacta del contrato del frontend (no editar acá)
   mcp/              McpClient, FixtureMcpClient, LiveMcpClient y getMcpClient() según MCP_MODE; oauth.ts y token-store.ts para el login
-  traces/store.ts   trazas en memoria: startTrace, addStep, getTrace
+  traces/store.ts   trazas en memoria: startTrace, addStep, getTrace (las copia a Azure si está configurado)
+  traces/           contrato del TraceLogger, adaptadores en memoria y Azure Blob Storage (blob-logger.ts)
   routes/           un archivo por módulo
   recommender/      lógica del Recomendador (ver su README)
   mocks/            fixtures y respuestas simuladas
