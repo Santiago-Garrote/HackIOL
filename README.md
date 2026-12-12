@@ -14,3 +14,13 @@ Hackathon project for HackaIOL (2026-12-12). Competition rules, schedule, judgin
 git clone git@github.com:Santiago-Garrote/HackIOL.git
 cd HackIOL
 ```
+
+## Secrets
+
+Real values live encrypted in `secrets.enc.yaml` (sops + age; recipients in `.sops.yaml`). `.env.example` lists the variable names.
+
+1. `nix develop`
+2. Generate your key once: `age-keygen -o ~/.config/sops/age/keys.txt` and send the **public** key (`age1...`) to the team.
+3. `nix run .#secrets` decrypts into a local `.env`.
+
+The dev shell installs a pre-commit hook that blocks committing `.env` files and age private keys.

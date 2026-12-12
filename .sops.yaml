@@ -1,0 +1,8 @@
+# Add each teammate's age PUBLIC key (age1...), then run:
+#   sops updatekeys secrets.enc.yaml
+creation_rules:
+  - path_regex: secrets\.enc\.yaml$
+    age: >-
+      age1REPLACE_SANTIAGO,
+      age1REPLACE_SANTINO,
+      age1REPLACE_ELISEO
