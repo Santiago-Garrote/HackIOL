@@ -104,6 +104,8 @@ The backend reads `.env` via `env_file`; images never contain secrets. Variables
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL as seen by the browser. Build time. |
 | `FRONTEND_PORT` / `BACKEND_PORT` | `3000` / `8000` | Host ports. If you change them, also set `CORS_ORIGIN` (frontend origin) and `NEXT_PUBLIC_API_URL`. |
 | `CORS_ORIGIN` | `http://localhost:3000` | Origin the backend allows. |
+| `AZURE_STORAGE_CONNECTION_STRING` | empty | With it, traces and app state (recommended options, discovered crises, standing rules, trace list) are kept in Azure Blob Storage and survive restarts. Empty: in memory. |
+| `STATE_CONTAINER` | `state` | Blob container for app state (`<namespace>/<key>.json`). Created on first use if missing. |
 
 The browser calls the backend directly, so `NEXT_PUBLIC_API_URL` uses the host port, not the service name. Between containers the backend is `http://backend:8000`.
 
@@ -168,9 +170,10 @@ Cada paso del cálculo se anota en la traza de la recomendación, que se consult
 
 - **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, y `validate_order` pide la declaración jurada (DDJJ) antes de dar costos. Por eso MEP y LECAP usan una comisión estimada de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador (MEP tiene dos puntas, LECAP una porque se tiene al vencimiento). La caución se muestra sin comisión porque IOL no la informa, así que su neto puede ser algo menor.
 - **Impuestos.** Los resultados son antes de impuestos.
-- **Stress test.** `POST /stress` es real: el titular se clasifica contra el catálogo de crisis y los shocks salen de `get_price_history` en la ventana de esa crisis, aplicados a la cartera (`get_portfolio`) o a las opciones del Recomendador (`optionIds`, guardadas en memoria del proceso). Los activos que no existían en la crisis usan un proxy de su clase (por ejemplo AL30 → AY24 en PASO 2019) y lo dicen en el label. Caución y LECAP muestran 0% nominal porque IOL no tiene historia de tasas; la pérdida medida en dólares queda en la traza. Los fixtures solo cubren la ventana de PASO 2019.
+- **Stress test.** `POST /stress` es real: el titular se clasifica contra el catálogo de crisis y los shocks salen de `get_price_history` en la ventana de esa crisis, aplicados a la cartera (`get_portfolio`) o a las opciones del Recomendador (`optionIds`, guardadas 24 h en el estado persistente). Los activos que no existían en la crisis usan un proxy de su clase (por ejemplo AL30 → AY24 en PASO 2019) y lo dicen en el label. Caución y LECAP muestran 0% nominal porque IOL no tiene historia de tasas; la pérdida medida en dólares queda en la traza. Los fixtures solo cubren la ventana de PASO 2019.
 - **Ejecución.** Las rutas `/execute/*` todavía responden con datos simulados: el flujo funciona de punta a punta, pero no opera contra IOL.
-- **Trazas.** Sin `AZURE_STORAGE_CONNECTION_STRING` quedan en memoria y se pierden al reiniciar el backend; con esa variable se guardan en Azure Blob Storage.
+- **Trazas y estado.** Sin `AZURE_STORAGE_CONNECTION_STRING` quedan en memoria y se pierden al reiniciar el backend; con esa variable se guardan en Azure Blob Storage: las trazas en `TRACE_CONTAINER` y el resto del estado (opciones recomendadas por 24 h, crisis descubiertas, reglas permanentes y el listado de `GET /traces`) en `STATE_CONTAINER` (`backend/src/storage/kv.ts`).
+- **Reglas permanentes.** En modo live se guardan en el backend (`GET /rules`, `PUT /rules`); la primera vez se suben las que hubiera en el `localStorage` del navegador. En modo mock siguen en `localStorage`.
 - **Modo fixture.** Solo cubre los montos y plazos grabados.
 - **Crisis del Stress test.** El catálogo de `backend/src/stress/crises.ts` es la semilla. Si ningún caso se parece al titular y hay `ANTHROPIC_API_KEY`, Claude busca en internet el antecedente histórico más parecido y su ventana de fechas (`backend/src/stress/discover.ts`, con las fuentes en la traza). Los shocks siempre salen de `get_price_history` de IOL. Sin key, se usa solo el catálogo.
 

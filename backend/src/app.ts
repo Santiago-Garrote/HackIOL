@@ -12,7 +12,9 @@ import { modulesRoutes } from "./routes/modules.js";
 import { recommendRoutes } from "./routes/recommend.js";
 import { playbooksRoutes } from "./routes/playbooks.js";
 import { stressRoutes } from "./routes/stress.js";
+import { rulesRoutes } from "./routes/rules.js";
 import { tracesRoutes } from "./routes/traces.js";
+import { createKvStore, useKv, type KvStore } from "./storage/kv.js";
 import { BlobTraceLogger, createTraceLogger, type TraceLogger } from "./traces/index.js";
 import { persistTraces } from "./traces/store.js";
 
@@ -21,6 +23,8 @@ export interface AppOptions {
   mcp?: McpClient;
   traces?: TraceLogger;
   discover?: RouteDeps["discover"];
+  /** Estado que sobrevive a reinicios (opciones, crisis, reglas, listado de trazas). */
+  kv?: KvStore;
 }
 
 /** Arma la app sin abrir un puerto: `index.ts` la sirve y los tests usan `app.request()`. */
@@ -29,7 +33,9 @@ export function createApp({
   mcp = getMcpClient(config.mcpMode),
   traces = createTraceLogger(config.traceStore),
   discover,
+  kv = createKvStore(config.stateStore),
 }: AppOptions = {}) {
+  useKv(kv);
   const deps: RouteDeps = { mcp, traces, ...(discover ? { discover } : {}) };
   persistTraces(traces instanceof BlobTraceLogger ? (t) => traces.save(t) : undefined);
   const app = new Hono();
@@ -42,6 +48,7 @@ export function createApp({
   app.route("/", stressRoutes(deps));
   app.route("/", executeRoutes(deps));
   app.route("/", tracesRoutes(deps));
+  app.route("/", rulesRoutes());
   app.route("/", playbooksRoutes(deps));
   app.route("/", modulesRoutes(deps));
   app.route("/", marketViewRoutes(deps));

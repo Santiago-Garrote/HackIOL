@@ -4,6 +4,7 @@ import { HttpError } from "../http-error.js";
 import { getRememberedOption } from "../recommender/store.js";
 import { applyShocks, optionTargets, portfolioTargets } from "../stress/apply.js";
 import { classifyHeadline } from "../stress/classify.js";
+import { loadDiscoveredCrises } from "../stress/crises.js";
 import { discoverCrisis } from "../stress/discover.js";
 import type { WebCitation } from "../ai/web-search.js";
 import type { ToolCall } from "../stress/shocks.js";
@@ -31,7 +32,7 @@ export function stressRoutes(deps: RouteDeps) {
 
     const options: Option[] = [];
     for (const id of req.optionIds ?? []) {
-      const o = getRememberedOption(id);
+      const o = await getRememberedOption(id);
       if (!o) throw new HttpError(404, `No encontramos la opción "${id}": pedí una recomendación primero`);
       options.push(o);
     }
@@ -43,6 +44,7 @@ export function stressRoutes(deps: RouteDeps) {
       ...(req.optionIds ? { optionIds: req.optionIds } : {}),
     });
 
+    await loadDiscoveredCrises();
     const cls = await classifyHeadline(req.headline, { apiKey: process.env.ANTHROPIC_API_KEY });
     let crisis = cls.crisis;
     let reason = cls.reason;

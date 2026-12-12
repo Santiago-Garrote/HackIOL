@@ -260,3 +260,17 @@ export interface Balance {
   usd: number;
   asOf: string;
 }
+
+// ---------- Reglas guardadas (`GET /rules`, `PUT /rules`) ----------
+
+export type RuleTemplate = "caucion_ociosa" | "excedente_mep";
+
+/** Una regla permanente del usuario. `PUT /rules` recibe la lista completa y la reemplaza. */
+export interface StandingRule {
+  id: string;
+  template: RuleTemplate;
+  /** Pesos que la regla deja siempre disponibles en la cuenta. */
+  keepArs: number;
+  enabled: boolean;
+  createdAt: string;
+}

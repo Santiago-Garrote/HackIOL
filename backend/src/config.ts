@@ -10,6 +10,12 @@ export interface Config {
   mcpMode: McpMode;
   /** Con connection string, las trazas van a Azure Blob Storage (#24); sin ella, en memoria. */
   traceStore: { kind: "memory" } | { kind: "azure"; connectionString: string; container: string };
+  /**
+   * Estado que tiene que sobrevivir a reinicios (opciones recomendadas, crisis descubiertas,
+   * reglas, listado de trazas). Con connection string, Azure Blob (`STATE_CONTAINER`, default
+   * `state`); sin ella, en memoria.
+   */
+  stateStore: { kind: "memory" } | { kind: "azure"; connectionString: string; container: string };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -23,6 +29,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpMode,
     traceStore: env.AZURE_STORAGE_CONNECTION_STRING
       ? { kind: "azure", connectionString: env.AZURE_STORAGE_CONNECTION_STRING, container: env.TRACE_CONTAINER || "traces" }
+      : { kind: "memory" },
+    stateStore: env.AZURE_STORAGE_CONNECTION_STRING
+      ? { kind: "azure", connectionString: env.AZURE_STORAGE_CONNECTION_STRING, container: env.STATE_CONTAINER || "state" }
       : { kind: "memory" },
   };
 }

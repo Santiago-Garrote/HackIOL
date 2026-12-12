@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api/client";
+import { api, API_MODE } from "@/lib/api/client";
+import { clearLocalRules, readLocalRules } from "@/lib/localRules";
 import type { Balance, Option, Profile } from "@/lib/contracts";
 import { formatARS, formatUSD } from "@/lib/format";
 import {
   evaluateRule,
   newRule,
-  parseRules,
   RULE_TEMPLATES,
   ruleLabel,
-  RULES_STORAGE_KEY,
   type RuleEvaluation,
   type RuleTemplate,
   type StandingRule,
@@ -37,20 +36,18 @@ type CheckState =
   | { status: "error"; error: unknown }
   | { status: "done"; balance: Balance; results: Record<string, RuleResult> };
 
-function loadRules(): StandingRule[] {
-  try {
-    return parseRules(window.localStorage.getItem(RULES_STORAGE_KEY));
-  } catch {
-    return [];
-  }
-}
-
-function saveRules(rules: StandingRule[]) {
-  try {
-    window.localStorage.setItem(RULES_STORAGE_KEY, JSON.stringify(rules));
-  } catch {
-    // Sin persistencia: las reglas igual valen en esta sesión.
-  }
+/**
+ * Reglas guardadas. En modo live vienen del backend; la primera vez, si el backend no tiene
+ * ninguna y este navegador sí (de antes), se suben y se borran de localStorage.
+ */
+async function loadRules(): Promise<StandingRule[]> {
+  const saved = await api.getRules();
+  if (API_MODE !== "live" || saved.length > 0) return saved;
+  const local = readLocalRules();
+  if (local.length === 0) return saved;
+  const migrated = await api.saveRules(local);
+  clearLocalRules();
+  return migrated;
 }
 
 /** Revisa cada regla contra el saldo. Las que se activan abren su traza (disparador = la regla). */
@@ -106,20 +103,32 @@ export function RulesView() {
     }
   }
 
-  // Se leen después de montar: el servidor no conoce localStorage.
+  const [storeError, setStoreError] = useState<unknown>(null);
+
+  // Se leen después de montar: localStorage y el backend solo existen en el navegador.
   useEffect(() => {
-    const saved = loadRules();
-    if (saved.length === 0) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con un sistema externo (localStorage) una sola vez
-    setRules(saved);
-    void review(saved);
+    let cancelled = false;
+    loadRules().then(
+      (saved) => {
+        if (cancelled || saved.length === 0) return;
+        setRules(saved);
+        void review(saved);
+      },
+      (error: unknown) => {
+        if (!cancelled) setStoreError(error);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
     // Solo al montar: después se revisa con el botón o al cambiar las reglas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function update(next: StandingRule[]) {
     setRules(next);
-    saveRules(next);
+    setStoreError(null);
+    api.saveRules(next).catch((error: unknown) => setStoreError(error));
     void review(next);
   }
 
@@ -163,6 +172,7 @@ export function RulesView() {
         )}
         {check.status === "loading" && <Spinner label="Revisando tus reglas contra el saldo…" />}
         {check.status === "error" && <ErrorNote error={check.error} />}
+        {storeError !== null && <ErrorNote error={storeError} />}
 
         {rules.length === 0 ? (
           <p className="text-muted">Todavía no tenés reglas. Creá una arriba.</p>

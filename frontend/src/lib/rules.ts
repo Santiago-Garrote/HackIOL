@@ -1,4 +1,6 @@
-import type { Balance, Option } from "./contracts";
+import type { Balance, Option, RuleTemplate, StandingRule } from "./contracts";
+
+export type { RuleTemplate, StandingRule };
 
 /**
  * Reglas permanentes (#93).
@@ -11,17 +13,6 @@ import type { Balance, Option } from "./contracts";
  *
  * Sin imports en tiempo de ejecución, para que `node --test` lo cargue directo.
  */
-
-export type RuleTemplate = "caucion_ociosa" | "excedente_mep";
-
-export interface StandingRule {
-  id: string;
-  template: RuleTemplate;
-  /** Pesos que la regla deja siempre disponibles en la cuenta. */
-  keepArs: number;
-  enabled: boolean;
-  createdAt: string;
-}
 
 export interface RuleTemplateInfo {
   template: RuleTemplate;
@@ -155,7 +146,7 @@ export function ruleLabel(rule: StandingRule): string {
   return `${RULE_TEMPLATES[rule.template].title} (dejar ${fmt(rule.keepArs)} disponible)`;
 }
 
-// ---------- Persistencia en localStorage ----------
+// ---------- Persistencia: backend en modo live, localStorage en modo mock ----------
 
 export const RULES_STORAGE_KEY = "blindame:reglas";
 

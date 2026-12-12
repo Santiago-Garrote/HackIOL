@@ -10,6 +10,7 @@ import type {
   RecommendRequest,
   RuleFireRequest,
   RuleFireResponse,
+  StandingRule,
   RecommendResponse,
   StressRequest,
   StressResponse,
@@ -32,6 +33,10 @@ export interface Api {
   listTraces(): Promise<Trace[]>;
   /** Registra que una regla permanente se activó y devuelve la traza que la cuenta (#93). */
   fireRule(req: RuleFireRequest): Promise<RuleFireResponse>;
+  /** Reglas permanentes guardadas. Live: backend (sobreviven al navegador); mock: localStorage. */
+  getRules(): Promise<StandingRule[]>;
+  /** Guarda la lista completa de reglas y devuelve la guardada. */
+  saveRules(rules: StandingRule[]): Promise<StandingRule[]>;
 }
 
 const FORCE_MOCKS = /^(1|true|yes)$/i.test(process.env.NEXT_PUBLIC_USE_MOCKS ?? "");
