@@ -18,6 +18,17 @@ Proyecto para la HackaIOL (12/12/2026), construido sobre el MCP de IOL contra el
 | **Stress test** | Convierte un titular ("el dólar salta 30%") en "esto le pasaría a tu plata si se repite una crisis parecida". |
 | **Auto inversor** | Ejecuta la opción elegida siguiendo validar → mostrar costo → confirmar → ejecutar → registrar, con la traza de cada decisión. |
 
+## Manual de uso (para el jurado)
+
+No hace falta cuenta ni instalar nada: entrá a la URL de arriba. Todo corre contra el **simulador** de la HackaIOL, no contra el mercado real. Recorrido sugerido, unos 8 minutos:
+
+1. **Elegí un perfil** (conservador, moderado o agresivo). Condiciona todo: la IA no propone nada en contra de él y, antes de cada validación, el código bloquea los instrumentos que tu perfil no permite (un conservador no puede comprar acciones: lo ves explicado y queda en la traza).
+2. **Recomendador, «¿Dónde pongo mi plata?»** (Blindame → Recomendador). Escribí una intención o tocá un ejemplo: `Tengo $1.000.000 para 30 días`, `Tengo 500 mil para 2 meses`, `Quiero pasar $2.000.000 a dólares`. Obtenés las opciones agrupadas por perfil (caución, LECAP, dólar MEP), cada una con su resultado neto estimado, riesgos y una explicación simple, con datos reales del MCP de IOL. Si falta un dato (por ejemplo el plazo), repregunta en vez de inventarlo.
+3. **Stress test, «¿Y si pasa esto?»** (Blindame → Stress test). Escribí un titular real o hipotético: `Se adelantan las elecciones y gana la oposición`, `El dólar salta 30%`, `El BCRA levanta el cepo`. La IA busca en internet el antecedente histórico más parecido y su ventana de fechas (las fuentes quedan en la traza). Los números no los inventa la IA: salen de `get_price_history` de IOL y se aplican a tu cartera o a las opciones del Recomendador. Es un escenario, no una predicción. Si no hay antecedente confiable, lo dice.
+4. **Auto inversor: ejecutar con tu OK.** Desde una opción del Recomendador tocá el botón de ejecutar. El flujo es siempre validar → mostrar costo y riesgo → confirmar → ejecutar → registrar. La declaración jurada (DDJJ), si IOL la pide, solo se acepta cuando tocás «Acepto». Nunca se acepta sola.
+5. **Trazas, «Todo lo que decidimos»** (Blindame → Trazas). Abrí cualquier traza para ver la línea de tiempo: disparador → datos (cada llamada a IOL con sus valores) → razonamiento → alternativas → decisión → validación → confirmación → resultado. Las trazas de módulos encadenados se enlazan, así que podés seguir una decisión desde el titular hasta la orden ejecutada.
+6. **Extras.** *Reglas*: reglas permanentes para el Auto inversor. *Módulos*: guardián de stop-loss/take-profit, calendario de cobros y seguro con puts; solo proponen, y toda operación pasa por el mismo flujo de validar y confirmar.
+
 ## Correrlo localmente
 
 Requisitos: Node 22 o más nuevo y npm. Con Nix, `nix develop` trae todo.
