@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CrisisAnalog, StressResponse } from "@/lib/contracts";
 import { formatARS, formatChange, formatMoney } from "@/lib/format";
+import { recommendHrefForStress } from "@/lib/riskContext";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Card, Delta } from "@/components/ui";
 import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
@@ -24,10 +25,17 @@ export function StressResults({ result }: { result: StressResponse }) {
             <TotalImpact total={result.total} analogName={result.analog.name} />
           </div>
           {result.impacts.length > 0 && <ImpactBreakdown impacts={result.impacts} />}
+          {/* #84: el Recomendador ordena y explica teniendo en cuenta este análogo. */}
+          <Link
+            href={recommendHrefForStress(result)}
+            className="self-start rounded-full border border-primary px-5 py-2.5 text-base font-semibold text-primary transition-colors hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            Recomendar teniendo en cuenta este escenario <span aria-hidden>→</span>
+          </Link>
         </>
       )}
 
-      <div className="flex flex-col gap-1 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3">
         <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
         <Disclaimer />
       </div>

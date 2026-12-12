@@ -53,7 +53,7 @@ export function OrderProgress({ result }: { result: ExecuteConfirmResponse }) {
 
   return (
     <>
-      <div role="status" aria-live="polite" className={`rounded-2xl px-5 py-4 ${headline.tone}`}>
+      <div role="status" aria-live="polite" className={`rounded-lg px-5 py-4 ${headline.tone}`}>
         <p className="font-bold">{headline.text}</p>
         {detail && <p className="mt-1 text-sm text-ink">{detail}</p>}
       </div>

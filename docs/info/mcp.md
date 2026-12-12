@@ -76,3 +76,36 @@ They return estimated cost, fees, taxes, settlement details or cut-off times, pl
 **DDJJ flow:** `validate_*` returns `requires_ddjj` → `get_ddjj` → show the link and ask the user → `accept_ddjj` → `validate_*` again with `ddjj_accept_token` → execute.
 
 Tool descriptions mention `validate_multiple_orders` and `get_trigger_availability`, but this connection doesn't expose either one.
+
+## Check: GGAL options chain (M0-B12, 2026-12-12)
+
+`get_options_chain(symbol="GGAL")` works in the simulator and returns full data with greeks (checked live, read-only).
+
+- Response: `{underlying, underlying_id, spot_price (4965.59), risk_free_rate (0.271), options[]}`. The unfiltered response is ~51k characters (156 options), so pass `expiration` (YYYY-MM-DD) to keep it small.
+- 156 options over 2 expiries (2026-12-18 and 2027-02-19), strikes 2400 to 11100: 78 calls and 78 puts.
+- Option fields: `symbol` (e.g. `GFGC5000DI`), `option_id`, `option_type` (`C` = call, `V` = put, not `P`), `strike_price`, `expiration` (datetime), `bid_price`, `ask_price`, `implied_volatility`, `theoretical_price`, `delta`, `gamma`, `theta`, `vega`, `rho`, `volume`, `variation`, `is_stale`.
+- All 156 options had non-null delta and IV (greeks present), none stale, 139 with bid > 0. `volume` was 0 everywhere.
+- Example ATM: `GFGC5000DI` call delta 0.51, bid/ask 225.3/229.8; `GFGV5000DI` put delta -0.53, bid/ask 103.0/105.1.
+- Deep ITM calls show very high IV (e.g. 2.5 at strike 2400), so filter to strikes near spot for sane IV.
+
+Implication: options insurance (protective puts) and M4-S1 are viable on simulator data. Price puts off `bid_price`/`ask_price` and use `delta`/`vega` from the chain, no need to compute greeks ourselves.
+
+## FCI unit-price history (checked live, M0-B10)
+
+`get_fci_funds` returns no yields (only `description`, `fciType`, `asset`, `market`, `currency`, `operable`). Unit-price history is available through `get_price_history` with `symbol=<asset>`, `market=BCBA`:
+
+- Works for PRCPPEB (Premier Renta Corto Plazo En Pesos) and ADRDOLA (Adcap Ahorro Pesos Fondo De Dinero): one daily bar per business day, 2 Nov to 11 Dec 2026 (24 bars each, with some business days missing).
+- `close` is the unit price (cuotaparte value). `open`, `high`, `low` and `volume` are always 0. PRCPPEB went 170.90 to 174.35 (about 2.0% in 39 days, steady about 0.05% per day); ADRDOLA 19.51 to 19.93 (about 2.1%).
+- Returns can be derived as `close_t / close_0 - 1`, annualized from the date span. Bars carry `date` (YYYY-MM-DD) and `time` (Unix).
+- Not universal: BAVPESA (FCI MABRA BAVSA PESOS PLUS) returned `{"bars":[]}` for the same range. Handle empty history per fund.
+- ADRDOLA's ticker looks dollar-like but `get_fci_funds` lists it as ARS. Trust `currency` from the listing.
+- `get_asset_info` works for FCIs (type "Fondo Común de Inversión", term T0, no USD/cable pairs).
+
+Decision for M2-R1: yield for money-market FCIs can be computed from `get_price_history`, with a per-fund fallback when bars are empty. Only the `plazo_fijo_pesos` funds were checked.
+
+## Caución history and minimums (M0-B11, checked live 2026-12-12)
+
+- **No caución history.** There is no historical caución rate tool. `get_caucion_rates` / `get_caucion_rate` only return current rates. `get_activities` (queried 2026-01-01 to 2026-12-12) shows only today's account setup (deposits of AR$ 10,000,000 and US$ 10,000) and today's trades, with no cauciones. Any rate history has to be recorded by us over time.
+- **Caución minimums** (`min_amount`, in the caución's currency): colocadora ARS 100,000 (1, 2, 3 and 7 days); colocadora USD (MEP) 100; tomadora ARS 1,000. Current rates: ARS colocadora about 20% (19.9 to 20.1), USD colocadora about 1%, ARS tomadora about 20 to 20.1%.
+- `validate_caucion` enforces it: 100,000 ARS at 1 day returns `valid: true` with a `validation_id`; 99,999 returns `valid: false`, "El Monto mín. permitido para este plazo es: AR$100,000.00." So AR$ 100k is exactly the colocadora minimum.
+- **Instrument minimums at AR$ 100,000** (`validate_order`, market order, t1, by `amount`): GGAL validates (one unit costs about 4,977, so the amount only needs to cover one unit; GGAL at AR$ 1,000 is rejected with "El monto no alcanza para comprar una unidad a 4976.73"). Bonds/letras (S29E7, AL30) return `requires_ddjj`, so they need the DDJJ flow before they validate. No other per-instrument minimum showed up.

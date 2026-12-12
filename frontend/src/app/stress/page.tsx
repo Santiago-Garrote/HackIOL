@@ -33,11 +33,10 @@ export default function StressPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <section>
-        <p className="text-sm font-semibold text-primary">Stress test</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-navy sm:text-4xl">¿Y si pasa esto?</h1>
-        <p className="mt-2 max-w-2xl text-muted">
+        <h2 className="text-xl font-semibold text-navy">¿Y si pasa esto?</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
           Escribí una noticia y te mostramos qué le pasó a cada activo de tu cartera en la crisis argentina más parecida. No
           adivinamos el futuro: usamos precios reales de lo que ya pasó.
         </p>

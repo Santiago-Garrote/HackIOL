@@ -55,7 +55,11 @@ function profilesAllowing(kind: InstrumentKind): string {
 
 /** ¿Este perfil puede operar esta opción? Si no, `reason` explica por qué en castellano llano. */
 export function checkPolicy(profile: Profile, option: Option): PolicyDecision {
-  const { kind } = option;
+  const { kind, order } = option;
+
+  // Vender algo que ya tenés baja el riesgo (por ejemplo, el stop-loss del Auto
+  // inversor, #94): se permite con cualquier perfil. Vender opciones no: eso es lanzar.
+  if (kind !== "opcion" && order.type === "order" && order.side === "sell") return { allowed: true };
 
   if (!PROFILE_ALLOW_LIST[profile].includes(kind)) {
     const target = profilesAllowing(kind);
