@@ -7,17 +7,32 @@ import { Card, Delta } from "@/components/ui";
 import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { ImpactBreakdown } from "./ImpactBreakdown";
 import { MarketImpliedView } from "./MarketImpliedView";
+import { allNoData, formatDay, OutlookCard, ScenarioCards, ScenarioTable, splitReason } from "./ScenarioComparison";
 
-/** "2019-08-12" → "12/08/2019" sin pasar por Date (evita correrse un día por la zona horaria). */
-function formatDay(iso: string) {
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return y && m && d ? `${d}/${m}/${y}` : iso;
-}
-
-export function StressResults({ result }: { result: StressResponse }) {
+export function StressResults({ result, comparingOptions = false }: { result: StressResponse; comparingOptions?: boolean }) {
+  const scenarios = result.scenarios ?? [];
+  const hasScenarios = !result.noPrecedent && scenarios.length > 0;
   return (
     <div className="flex flex-col gap-6">
-      {result.noPrecedent || !result.analog ? (
+      {hasScenarios ? (
+        <>
+          {/* El veredicto con "¿Cómo me protejo?" (va al Recomendador con este escenario, #84 y #87). */}
+          {result.outlook && (
+            <OutlookCard
+              outlook={result.outlook}
+              scope={result.scope}
+              portfolioValue={result.portfolioValue}
+              count={scenarios.length}
+              noData={allNoData(scenarios)}
+              protectHref={recommendHrefForStress(result)}
+            />
+          )}
+          <ScenarioCards scenarios={scenarios} />
+          {scenarios[0].impacts.length > 0 && (
+            <ScenarioTable scenarios={scenarios} outlook={result.outlook} comparingOptions={comparingOptions} />
+          )}
+        </>
+      ) : result.noPrecedent || !result.analog ? (
         <NoPrecedent headline={result.headline} reason={result.noPrecedentReason} />
       ) : (
         <>
@@ -39,23 +54,26 @@ export function StressResults({ result }: { result: StressResponse }) {
       {/* Al lado del escenario histórico, lo que descuentan los precios de hoy (#91). */}
       <MarketImpliedView />
 
-      <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3">
-        <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-xs text-muted">No es una predicción: es lo que pasó en situaciones parecidas.</p>
         <Disclaimer />
       </div>
 
       <TraceDisclosure traceId={result.traceId} />
 
-      {/* Lleva el id de esta traza: la recomendación queda enlazada a este stress test (#87). */}
-      <Link
-        href={`/recomendador?desde=${encodeURIComponent(result.traceId)}`}
-        className="group flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-navy px-6 py-5 text-white transition-colors hover:bg-ink"
-      >
-        <span className="text-lg font-semibold">¿Querés proteger tu plata?</span>
-        <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors group-hover:bg-primary-soft">
-          Ver opciones para cubrirme <span aria-hidden>→</span>
-        </span>
-      </Link>
+      {/* Lleva el id de esta traza: la recomendación queda enlazada a este stress test (#87). Con
+          situaciones ya está el "¿Cómo me protejo?" de arriba: no se repite. */}
+      {!(hasScenarios && result.outlook) && (
+        <Link
+          href={`/recomendador?desde=${encodeURIComponent(result.traceId)}`}
+          className="group flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-navy px-6 py-5 text-white transition-colors hover:bg-ink"
+        >
+          <span className="text-lg font-semibold">¿Querés proteger tu plata?</span>
+          <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors group-hover:bg-primary-soft">
+            Ver opciones para cubrirme <span aria-hidden>→</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
@@ -70,7 +88,7 @@ function AnalogCard({ analog, headline }: { analog: CrisisAnalog; headline: stri
       <p className="text-2xl font-bold text-navy sm:text-3xl">
         {analog.name} <span className="tabular font-semibold text-muted">· {formatDay(analog.date)}</span>
       </p>
-      <p className="text-ink">{analog.reason}</p>
+      <p className="text-ink">{splitReason(analog.reason).text}</p>
     </Card>
   );
 }
@@ -115,13 +133,10 @@ function NoPrecedent({ headline, reason }: { headline: string; reason?: string }
         Tu titular: <span className="font-medium text-ink">“{headline}”</span>
       </p>
       <h2 className="text-xl font-bold text-navy">Sin antecedentes parecidos</h2>
-      <p className="text-ink">
-        {(reason ?? "No encontramos una crisis parecida buscando en internet").replace(/\.$/, "")}. Sin un antecedente real no inventamos números.
+      <p className="text-ink" title={reason}>
+        {(reason ?? "No encontramos una crisis parecida").replace(/\.$/, "")}: no inventamos números.
       </p>
-      <p className="text-sm text-muted">
-        Probá con algo que ya haya pasado en Argentina: elecciones, una corrida cambiaria, cambios en el cepo o un salto del
-        dólar.
-      </p>
+      <p className="text-sm text-muted">Probá con algo que ya pasó: elecciones, una corrida cambiaria o un salto del dólar.</p>
     </Card>
   );
 }

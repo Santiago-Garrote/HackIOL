@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_MODE } from "@/lib/api/client";
 import { modulesApi } from "@/lib/api/modules";
+import { getReferenceRates } from "@/lib/api/reference";
 import type { Option } from "@/lib/contracts";
 import { formatARS, formatChange } from "@/lib/format";
 import {
-  applyShock,
   evaluateGuardian,
   guardPrice,
   guardsFor,
@@ -23,16 +22,8 @@ import { ExecuteButton } from "@/components/execute/ExecuteButton";
 import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { Badge, Button, Card, Delta, ErrorNote } from "@/components/ui";
 
-/** Movimientos simulados: solo en modo mock (sin IOL). En vivo se usan los precios reales. */
-const SHOCKS = [
-  { value: 0, label: "Precios de hoy" },
-  { value: -0.12, label: "Simular caída de 12 %" },
-  { value: 0.25, label: "Simular suba de 25 %" },
-];
-
 /** Cada cuánto se vuelve a pedir el último precio a IOL mientras la pantalla está abierta. */
 const REFRESH_MS = 60_000;
-const IS_MOCK = API_MODE === "mock";
 
 const GUARD_LABEL: Record<IolGuard["type"], string> = { stop_loss: "SL", take_profit: "TP", alarm: "Alarma" };
 
@@ -53,7 +44,6 @@ export function GuardianCard({ positions }: { positions: Position[] }) {
   const [thresholds, setThresholds] = useState<Record<string, { sl: string; tp: string }>>(() =>
     Object.fromEntries(positions.map((p) => [p.symbol, { sl: String(DEFAULT_SL), tp: String(DEFAULT_TP) }])),
   );
-  const [shock, setShock] = useState(0);
   const [reviewed, setReviewed] = useState(false);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [quotesAt, setQuotesAt] = useState<string | null>(null);
@@ -104,8 +94,7 @@ export function GuardianCard({ positions }: { positions: Position[] }) {
     };
   }, []);
 
-  const live = withQuotes(positions, quotes);
-  const priced = IS_MOCK ? applyShock(live, shock) : live;
+  const priced = withQuotes(positions, quotes);
   const quoted = new Map(quotes.map((q) => [q.symbol, q]));
   // Una vez revisadas, las alertas se recalculan con cada precio nuevo.
   const alerts: GuardianAlert[] | null = reviewed ? evaluateGuardian(priced, rules) : null;
@@ -121,8 +110,12 @@ export function GuardianCard({ positions }: { positions: Position[] }) {
     if (!position || !rule) return;
     setBusy(alert.symbol);
     try {
-      const { traceId } = await modulesApi.recordDecision(guardianTraceRequest(alert, position, rule, profile));
-      setProposals((p) => ({ ...p, [alert.symbol]: { alert, option: guardianSellOption(alert, position, traceId) } }));
+      // Comisión: la que IOL cobró en las últimas órdenes de la cuenta; si no hay, IOL la informa al validar.
+      const [{ traceId }, ref] = await Promise.all([
+        modulesApi.recordDecision(guardianTraceRequest(alert, position, rule, profile)),
+        getReferenceRates(),
+      ]);
+      setProposals((p) => ({ ...p, [alert.symbol]: { alert, option: guardianSellOption(alert, position, traceId, ref.orderFeeRate) } }));
     } catch (error) {
       setProposals((p) => ({ ...p, [alert.symbol]: { alert, error } }));
     } finally {
@@ -231,31 +224,8 @@ export function GuardianCard({ positions }: { positions: Position[] }) {
       </p>
 
       <div className="flex flex-wrap items-center gap-3">
-        {IS_MOCK && (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Precios</span>
-            <select
-              value={shock}
-              onChange={(e) => {
-                setShock(Number(e.target.value));
-                setReviewed(false);
-              }}
-              className="rounded-lg border border-line bg-surface px-2 py-1.5"
-            >
-              {SHOCKS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <Button onClick={review}>Revisar mis reglas</Button>
       </div>
-      {IS_MOCK && shock !== 0 && (
-        <p className="text-xs text-warn">Simulación: los precios de arriba están movidos a mano para mostrar cómo salta una regla.</p>
-      )}
-
       <section aria-live="polite" className="flex flex-col gap-3">
         {alerts?.length === 0 && <p className="text-sm text-muted">Ninguna regla saltó. Tus posiciones están dentro de los umbrales.</p>}
         {alerts?.map((alert) => {

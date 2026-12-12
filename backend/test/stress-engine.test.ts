@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import type { McpClient } from "../src/mcp/types.js";
 import { applyShocks, portfolioTargets } from "../src/stress/apply.js";
 import { clearAssetClassCache } from "../src/stress/classify-asset.js";
 import { computeDollarShock, computeShock } from "../src/stress/shocks.js";
-import { ASSET_INFO, PASO_2019 as paso, fakeAnthropic, withAssetInfo } from "./stress-fakes.js";
+import { ASSET_INFO, PASO_2019 as paso, fakeAnthropic, withAssetInfo, fakeIolMcp } from "./stress-fakes.js";
 
-const mcp = new FixtureMcpClient();
+const mcp = fakeIolMcp();
 
 beforeEach(() => {
   clearAssetClassCache();
@@ -61,7 +60,11 @@ describe("apply a la cartera real (#74)", () => {
     expect(bySymbol.GGAL.impact.amount).toBeCloseTo(100 * 4959.09 * (69.15 / 174.55 - 1), 0);
     expect(bySymbol.AL30.proxy).toBe(true);
     expect(bySymbol.AL30.label).toBe("AL30 (proxy: AY24)");
-    expect(bySymbol.S29E7.shockPct).toBe(0);
+    // LECAP sin historia en 2019: el peso medido con el dólar implícito AY24/AY24D de IOL.
+    const dollarUp = 1875 / 29.99 / (3370 / 73.6) - 1;
+    expect(bySymbol.S29E7.shockPct).toBeCloseTo(1 / (1 + dollarUp) - 1, 4);
+    expect(bySymbol.S29E7.proxy).toBe(true);
+    expect(r.proxies).toContainEqual(expect.objectContaining({ symbol: "S29E7", proxy: "dólar implícito AY24/AY24D" }));
     const sum = r.impacts.reduce((a, i) => a + i.impact.amount, 0);
     expect(r.total.amount.amount).toBeCloseTo(sum, 1);
     expect(r.total.pct).toBeCloseTo(sum / r.portfolioValue.amount, 3);

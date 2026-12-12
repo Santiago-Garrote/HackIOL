@@ -2,12 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { RecommendResponse, StandingRule, StressResponse, Trace } from "../src/contracts.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import { forgetLocalOptions, getRememberedOption, OPTION_TTL_MS, rememberOptions } from "../src/recommender/store.js";
 import { BlobKvStore, flushPersists, MemoryKvStore, useKv, type KvStore } from "../src/storage/kv.js";
 import { forgetLocalCrises, getCrisis, loadDiscoveredCrises, rememberCrisis, type Crisis } from "../src/stress/crises.js";
 import { forgetLocalTraces } from "../src/traces/store.js";
 import type { BlobContainer } from "../src/traces/blob-logger.js";
+import { fakeMcp } from "./helpers/fake-mcp.js";
+import { PORTFOLIO, RECOMMEND_HANDLERS } from "./helpers/iol-samples.js";
+
+/** IOL falso: lo justo para recomendar y leer la cartera. */
+const iol = () => fakeMcp({ ...RECOMMEND_HANDLERS, get_portfolio: () => PORTFOLIO });
 
 /** Doble del container de Azure Blob, sin red. */
 function fakeContainer(): BlobContainer & { blobs: Map<string, string> } {
@@ -41,7 +45,7 @@ async function restart(kv: KvStore) {
   forgetLocalOptions();
   forgetLocalTraces();
   forgetLocalCrises();
-  return createApp({ config: loadConfig({}), mcp: new FixtureMcpClient(), kv });
+  return createApp({ config: loadConfig({}), mcp: iol(), kv });
 }
 
 const RULE: StandingRule = { id: "regla-1", template: "caucion_ociosa", keepArs: 2_000_000, enabled: true, createdAt: "2026-12-12T12:00:00.000Z" };
@@ -67,7 +71,7 @@ describe.each([
 describe("estado persistente: un reinicio no pierde nada", () => {
   it("opción recomendada, trazas y reglas sobreviven a un reinicio", async () => {
     const kv = new BlobKvStore(fakeContainer());
-    const app1 = createApp({ config: loadConfig({}), mcp: new FixtureMcpClient(), kv });
+    const app1 = createApp({ config: loadConfig({}), mcp: iol(), kv });
 
     const rec = (await (await app1.request("/recommend", json({ text: "Tengo $1.000.000 para 30 días", profile: "moderado" }))).json()) as RecommendResponse;
     const put = await app1.request("/rules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify([RULE]) });
@@ -123,7 +127,7 @@ describe("estado persistente: un reinicio no pierde nada", () => {
 });
 
 describe("GET/PUT /rules", () => {
-  const app = createApp({ config: loadConfig({}), mcp: new FixtureMcpClient(), kv: new MemoryKvStore() });
+  const app = createApp({ config: loadConfig({}), mcp: iol(), kv: new MemoryKvStore() });
   const putRules = (body: unknown) => app.request("/rules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
   it("sin reglas → []", async () => {

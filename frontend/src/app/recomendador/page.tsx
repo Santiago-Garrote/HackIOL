@@ -118,11 +118,19 @@ function Recomendador() {
         {state.status === "done" && <RecommendationResults result={state.result} profile={state.profile} />}
       </div>
 
+      {/* Con opciones en pantalla, el stress test las compara en vez de la cartera (`?opciones=`). */}
       <Link
-        href="/stress"
+        href={
+          state.status === "done" && state.result.options.length > 0
+            ? `/stress?opciones=${state.result.options.map((o) => encodeURIComponent(o.id)).join(",")}`
+            : "/stress"
+        }
         className="self-start rounded-full text-base font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        ¿Y si pasa algo? Probá un titular <span aria-hidden>→</span>
+        {state.status === "done" && state.result.options.length > 0
+          ? "¿Y si pasa algo? Probá un titular sobre estas opciones"
+          : "¿Y si pasa algo? Probá un titular"}{" "}
+        <span aria-hidden>→</span>
       </Link>
     </div>
   );

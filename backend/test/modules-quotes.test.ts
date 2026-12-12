@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import type { McpClient } from "../src/mcp/types.js";
+import { fakeMcp } from "./helpers/fake-mcp.js";
+import { STOP_LOSS_AND_TAKE_PROFIT, quote } from "./helpers/iol-samples.js";
 
 const config = loadConfig({});
-const fixtureApp = createApp({ config, mcp: new FixtureMcpClient() });
+const QUOTES: Record<string, ReturnType<typeof quote>> = {
+  GGAL: quote(4959.09),
+  YPFD: quote(5832.45, { variation: -1.2 }),
+  AL30: quote(85_013.55, { unitsPerLot: 100 }),
+};
+const sampleApp = createApp({
+  config,
+  mcp: fakeMcp({
+    get_asset_quote: ({ symbol }) => {
+      const q = QUOTES[String(symbol)];
+      if (!q) throw new Error(`sin cotización para ${String(symbol)}`);
+      return q;
+    },
+    get_stop_loss_and_take_profit: () => STOP_LOSS_AND_TAKE_PROFIT,
+  }),
+});
 
 /** Cliente falso: responde con lo que diga `handler` y anota cada llamada. */
 function fakeClient(handler: (tool: string, args: Record<string, unknown>) => unknown): McpClient & { calls: string[] } {
@@ -22,8 +38,8 @@ function fakeClient(handler: (tool: string, args: Record<string, unknown>) => un
 }
 
 describe("GET /quotes (Guardián, precios reales)", () => {
-  it("devuelve el último precio por unidad de cada símbolo desde los fixtures", async () => {
-    const res = await fixtureApp.request("/quotes?symbols=GGAL,ypfd");
+  it("devuelve el último precio por unidad de cada símbolo", async () => {
+    const res = await sampleApp.request("/quotes?symbols=GGAL,ypfd");
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.missing).toEqual([]);
@@ -35,7 +51,7 @@ describe("GET /quotes (Guardián, precios reales)", () => {
   });
 
   it("divide el precio del lote por las unidades por lote (bonos)", async () => {
-    const res = await fixtureApp.request("/quotes?symbols=AL30");
+    const res = await sampleApp.request("/quotes?symbols=AL30");
     const body = await res.json();
     // AL30 cotiza ~85.000 por lote de 100: por unidad, ~850.
     expect(body.quotes[0].price).toBeGreaterThan(500);
@@ -63,8 +79,8 @@ describe("GET /quotes (Guardián, precios reales)", () => {
 });
 
 describe("GET /modules/guards (SL/TP de la cuenta)", () => {
-  it("lee los SL/TP y alarmas de IOL desde el fixture", async () => {
-    const res = await fixtureApp.request("/modules/guards");
+  it("lee los SL/TP y alarmas de IOL", async () => {
+    const res = await sampleApp.request("/modules/guards");
     expect(res.status).toBe(200);
     const { guards } = await res.json();
     expect(guards.map((g: { symbol: string; type: string }) => [g.symbol, g.type])).toEqual([

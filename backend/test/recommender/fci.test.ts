@@ -8,6 +8,16 @@ const FUNDS = {
     { description: "Fondo Sin Historia", fciType: "plazo_fijo_pesos", asset: "SINHIST", market: "BCBA", currency: "ARS", operable: true },
     { description: "Fondo Dólar", fciType: "plazo_fijo_pesos", asset: "USDX", market: "BCBA", currency: "USD", operable: true },
     { description: "Premier Renta Corto Plazo En Pesos", fciType: "plazo_fijo_pesos", asset: "PRCPPEB", market: "BCBA", currency: "ARS", operable: true },
+    { description: "Fondo Renta Fija", fciType: "renta_fija_pesos", asset: "RFIJA", market: "BCBA", currency: "ARS", operable: true },
+    { description: "Fondo Sin Mercado", fciType: "plazo_fijo_pesos", asset: "SINMKT", market: "", currency: "ARS", operable: true },
+  ],
+};
+
+// 100 → 101 en 30 días: TNA 12,17%, menor que la de BARS.
+const LOWER_BARS = {
+  bars: [
+    { date: "2026-11-11", close: 100 },
+    { date: "2026-12-11", close: 101 },
   ],
 };
 
@@ -21,7 +31,7 @@ const BARS = {
   ],
 };
 
-function fakeMcp(history: Record<string, unknown>): McpClient & { calls: Array<[string, Record<string, unknown>]> } {
+function fakeMcp(history: Record<string, unknown>, validation?: unknown): McpClient & { calls: Array<[string, Record<string, unknown>]> } {
   const calls: Array<[string, Record<string, unknown>]> = [];
   return {
     calls,
@@ -29,6 +39,7 @@ function fakeMcp(history: Record<string, unknown>): McpClient & { calls: Array<[
       calls.push([name, args]);
       if (name === "get_fci_funds") return FUNDS as T;
       if (name === "get_price_history") return (history[args.symbol as string] ?? { bars: [] }) as T;
+      if (name === "validate_fci_subscription") return (validation ?? { valid: true, validation_id: "v" }) as T;
       throw new Error(`tool inesperada ${name}`);
     },
   };
@@ -40,9 +51,9 @@ const intent = (amount: number, termDays: number, currency: "ARS" | "USD" = "ARS
 });
 
 describe("buildFciOption", () => {
-  it("usa el primer fondo en pesos con historia y proyecta la TNA al plazo", async () => {
+  it("elige el money market en pesos con mayor TNA medida y la proyecta al plazo", async () => {
     const trace = startTrace("recommend");
-    const mcp = fakeMcp({ PRCPPEB: BARS });
+    const mcp = fakeMcp({ PRCPPEB: BARS, SINHIST: LOWER_BARS, RFIJA: { bars: [{ date: "2026-11-11", close: 1 }, { date: "2026-12-11", close: 2 }] } });
     const option = await buildFciOption(intent(1_000_000, 30), mcp, trace.id, "2026-12-12");
 
     expect(option).not.toBeNull();
@@ -53,15 +64,18 @@ describe("buildFciOption", () => {
     expect(option!.finalAmount).toEqual({ currency: "ARS", amount: 1_015_000 });
     expect(option!.netResult).toEqual({ currency: "ARS", amount: 15_000 });
     expect(option!.fees.amount).toBe(0);
+    expect(option!.order).toMatchObject({ symbol: "PRCPPEB", market: "BCBA" });
+    expect(option!.risks.some((r) => r.startsWith("Comisión sin informar"))).toBe(true);
     const risks = option!.risks.join(" ");
     expect(risks).toMatch(/Liquidez inmediata/);
     expect(risks).toMatch(/rendimiento pasado no asegura el futuro/);
     expect(risks).toMatch(/antes de impuestos/);
 
-    // No consulta la historia del fondo en dólares; pide la ventana de 30 días.
+    // Pide la lista entera (sin filtro fijo); no mide el fondo en dólares, el de renta fija ni el que no tiene mercado.
+    expect(mcp.calls.find(([n]) => n === "get_fci_funds")![1]).toEqual({});
     const history = mcp.calls.filter(([n]) => n === "get_price_history").map(([, a]) => a);
-    expect(history.map((a) => a.symbol)).toEqual(["SINHIST", "PRCPPEB"]);
-    expect(history[1]).toMatchObject({ from_date: "2026-11-12", to_date: "2026-12-12", market: "BCBA" });
+    expect(history.map((a) => a.symbol).sort()).toEqual(["PRCPPEB", "SINHIST"]);
+    expect(history.find((a) => a.symbol === "PRCPPEB")).toMatchObject({ from_date: "2026-11-12", to_date: "2026-12-12", market: "BCBA" });
   });
 
   it("devuelve null y lo explica en la traza si ningún fondo tiene historia", async () => {
@@ -70,6 +84,19 @@ describe("buildFciOption", () => {
     expect(option).toBeNull();
     const step = getTrace(trace.id)!.steps.find((s) => s.step === "alternatives");
     expect(step?.summary).toMatch(/^FCI descartado: .*historia/);
+  });
+
+  it("si IOL rechaza la suscripción al mejor, prueba el siguiente", async () => {
+    const mcp = fakeMcp({ PRCPPEB: BARS, SINHIST: LOWER_BARS });
+    const validating = {
+      ...mcp,
+      async callTool<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+        if (name === "validate_fci_subscription" && args.asset === "PRCPPEB") return { valid: false, message: "Fondo cerrado" } as T;
+        return mcp.callTool<T>(name, args);
+      },
+    };
+    const option = await buildFciOption(intent(1_000_000, 30), validating, "t", "2026-12-12");
+    expect(option!.instrument).toBe("SINHIST");
   });
 
   it("no aplica a montos en dólares", async () => {

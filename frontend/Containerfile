@@ -8,14 +8,22 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG NEXT_PUBLIC_API_MODE=live
-ARG NEXT_PUBLIC_API_URL=http://localhost:8000
-ARG NEXT_PUBLIC_MOCK_ACCESS_MODE=automatic
-ENV NEXT_PUBLIC_API_MODE=$NEXT_PUBLIC_API_MODE \
-    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
-    NEXT_PUBLIC_MOCK_ACCESS_MODE=$NEXT_PUBLIC_MOCK_ACCESS_MODE \
+# No default: without the real backend URL the browser would have no backend to call (there is no mock mode).
+ARG NEXT_PUBLIC_API_URL=
+# Local builds (compose.yaml) set ALLOW_LOCAL_API=1 to allow http://localhost:8000.
+ARG ALLOW_LOCAL_API=0
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_TELEMETRY_DISABLED=1
-RUN npm run build && rm -rf .next/cache
+RUN case "$NEXT_PUBLIC_API_URL" in \
+      "") \
+        echo "ERROR: pass --build-arg NEXT_PUBLIC_API_URL=<deployed backend URL>." >&2; exit 1;; \
+      *://localhost*|*://127.0.0.1*|*://0.0.0.0*) \
+        if [ "$ALLOW_LOCAL_API" != 1 ]; then \
+          echo "ERROR: NEXT_PUBLIC_API_URL='${NEXT_PUBLIC_API_URL}' points to this machine. Pass the deployed backend URL, or --build-arg ALLOW_LOCAL_API=1 for a local build." >&2; \
+          exit 1; \
+        fi;; \
+    esac \
+ && npm run build && rm -rf .next/cache
 
 FROM docker.io/library/node:22-slim AS deps
 WORKDIR /app
@@ -30,4 +38,5 @@ COPY --from=build /app/package.json /app/next.config.ts ./
 COPY --from=build /app/.next ./.next
 USER node
 EXPOSE 3000
-CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+# Shell form so the platform's PORT (default 3000) is honored.
+CMD ["sh", "-c", "exec node_modules/.bin/next start -H 0.0.0.0 -p \"${PORT:-3000}\""]

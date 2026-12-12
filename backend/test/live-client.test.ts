@@ -4,7 +4,14 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { LiveMcpClient, McpClientError } from "../src/mcp/live-client.js";
 import { McpLoginRequiredError } from "../src/mcp/oauth.js";
 import { toBalance, type IolBalance } from "../src/routes/balance.js";
-import rawBalance from "../fixtures/mcp/get_balance.json" with { type: "json" };
+
+/** Shape of a real `get_balance` answer (values made up for the test). */
+const slot = (t0: number) => ({ t0, t1: 0, t2: 0, t3: 0 });
+const rawBalance = {
+  arg_ars: { totals: slot(10_000_000), available: slot(2_982_848.8), committed: slot(7_017_151.2), available_for_withdrawal: 2_982_848.8 },
+  arg_usd: { totals: slot(10_000), available: slot(5_061.18), committed: slot(4_938.82), available_for_withdrawal: 5_061.18 },
+  eeuu_usd: { totals: slot(0), available: slot(0), committed: slot(0), available_for_withdrawal: 0 },
+};
 
 /** A fake SDK Client whose callTool runs the given steps in order. */
 function fake(steps: Array<() => unknown>) {
@@ -80,7 +87,7 @@ describe("LiveMcpClient", () => {
 
 describe("toBalance", () => {
   it("takes T0 cash available in the Argentine account", () => {
-    const raw = rawBalance as IolBalance;
+    const raw: IolBalance = rawBalance;
     const b = toBalance(raw, new Date("2026-12-12T15:00:00Z"));
     expect(b).toEqual({
       ars: raw.arg_ars.available.t0,

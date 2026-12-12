@@ -5,12 +5,12 @@ import { allowedForProfile, groupByProfile } from "../../src/recommender/groups.
 const opt = (id: string, kind: InstrumentKind) => ({ id, kind }) as Option;
 
 describe("allowedForProfile", () => {
-  it("conservador: caución, LECAP, bonos USD, MEP y FCI", () => {
-    for (const k of ["caucion", "lecap", "bono_usd", "mep", "fci"] as const) expect(allowedForProfile(k, "conservador")).toBe(true);
-    for (const k of ["bono_ars", "accion", "cedear", "opcion"] as const) expect(allowedForProfile(k, "conservador")).toBe(false);
+  it("conservador: caución, LECAP, MEP y FCI (bonos USD no: son riesgo alto)", () => {
+    for (const k of ["caucion", "lecap", "mep", "fci"] as const) expect(allowedForProfile(k, "conservador")).toBe(true);
+    for (const k of ["bono_usd", "bono_ars", "accion", "cedear", "opcion"] as const) expect(allowedForProfile(k, "conservador")).toBe(false);
   });
 
-  it("moderado: lo de conservador más bonos en pesos", () => {
+  it("moderado: lo de conservador más bonos en pesos y en dólares", () => {
     for (const k of ["caucion", "lecap", "bono_usd", "mep", "fci", "bono_ars"] as const) expect(allowedForProfile(k, "moderado")).toBe(true);
     for (const k of ["accion", "cedear", "opcion"] as const) expect(allowedForProfile(k, "moderado")).toBe(false);
   });

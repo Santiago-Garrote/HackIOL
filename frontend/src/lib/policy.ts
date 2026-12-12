@@ -6,7 +6,7 @@ import type { InstrumentKind, Option, Profile } from "./contracts";
  * El perfil le llega a la IA como instrucción, pero la última palabra la tiene este
  * chequeo: corre antes de cualquier `validate_*` y, si el instrumento no está en la
  * lista del perfil, la orden no sale. Es una función pura para poder usarla igual en
- * el backend (o el mock que lo reemplaza) y en el frontend, como defensa en
+ * el backend y en el frontend, como defensa en
  * profundidad.
  */
 
@@ -14,7 +14,7 @@ export type PolicyDecision = { allowed: true } | { allowed: false; reason: strin
 
 /** Tipos de instrumento que cada perfil puede operar. */
 export const PROFILE_ALLOW_LIST: Record<Profile, readonly InstrumentKind[]> = {
-  conservador: ["caucion", "lecap", "bono_usd", "mep"],
+  conservador: ["caucion", "lecap", "mep"],
   moderado: ["caucion", "lecap", "bono_usd", "mep", "bono_ars"],
   agresivo: ["caucion", "lecap", "bono_usd", "mep", "bono_ars", "accion", "cedear", "fci", "opcion"],
 };

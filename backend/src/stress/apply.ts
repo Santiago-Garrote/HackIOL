@@ -23,6 +23,8 @@ export interface StressTarget {
    * (`resolveAssetClass`); si no se puede, el activo queda "sin datos".
    */
   iolType?: string;
+  /** Id de la opción del Recomendador; pasa a `PositionImpact.optionId`. */
+  optionId?: string;
 }
 
 /** De dónde salió la clase de cada activo; va a la traza. */
@@ -48,6 +50,41 @@ export interface ApplyResult {
 export interface ApplyOptions {
   /** Opciones de la búsqueda web (clase y proxies). Sin `ANTHROPIC_API_KEY` no se busca. */
   web?: WebSearchOptions & { noWeb?: boolean };
+  /** Los objetivos ya vienen clasificados (`classifyTargets`): no se vuelve a resolver la clase. */
+  preclassified?: { classes: ClassOrigin[]; unclassified: string[] };
+}
+
+export interface Classified {
+  targets: StressTarget[];
+  classes: ClassOrigin[];
+  unclassified: string[];
+}
+
+/**
+ * Resuelve la clase de cada objetivo con IOL → internet (`resolveAssetClass`). Se hace antes de
+ * buscar las situaciones para que la IA vea las filas y decida el alcance del estrés.
+ */
+export async function classifyTargets(
+  mcp: McpClient,
+  targets: StressTarget[],
+  opts: ApplyOptions = {},
+  log?: ToolCall[],
+): Promise<Classified> {
+  const classes: ClassOrigin[] = [];
+  const unclassified: string[] = [];
+  const out = await Promise.all(
+    targets.map(async (t) => {
+      if (!t.symbol || t.iolType === undefined || t.dollar) return t;
+      const r = await resolveAssetClass(mcp, t.symbol, t.iolType, { ...opts.web, log });
+      if (!r) {
+        unclassified.push(t.symbol);
+        return t;
+      }
+      classes.push({ symbol: t.symbol, ...r });
+      return { ...t, assetClass: r.assetClass, ...(r.sector ? { sector: r.sector } : {}) };
+    }),
+  );
+  return { targets: out, classes, unclassified };
 }
 
 interface IolPosition {
@@ -78,7 +115,11 @@ export async function portfolioTargets(mcp: McpClient, log?: ToolCall[]): Promis
 
 /** Las opciones del Recomendador como objetivos (#53). Solo las que están en pesos. */
 export function optionTargets(options: Option[]): StressTarget[] {
-  return options.map((o) => {
+  return options.map((o) => ({ ...optionTarget(o), optionId: o.id }));
+}
+
+function optionTarget(o: Option): StressTarget {
+  {
     const symbol = o.order.type === "order" ? o.order.symbol : undefined;
     const value = o.amount.amount;
     switch (o.kind) {
@@ -100,14 +141,15 @@ export function optionTargets(options: Option[]): StressTarget[] {
         // caución, LECAP, bono en pesos, FCI, opción: tasa en pesos.
         return { label: o.title, symbol, assetClass: "pesos", value };
     }
-  });
+  }
 }
 
 /**
  * Aplica los shocks de la crisis a cada objetivo (#53, #74). Los porcentajes salen de
  * `get_price_history`; un activo sin historia usa como proxy otro de su clase en la cartera o uno
  * sugerido por internet (#75). Un activo sin clase ni precios queda "sin datos". Pesos a tasa fija:
- * 0% nominal (no hay historia de tasas en IOL), con la suba del dólar anotada en `notes`.
+ * sus propios precios (o los de otro activo en pesos de la cartera) si IOL los tiene en la ventana;
+ * si no, la pérdida del peso medida con el dólar implícito de IOL (proxy, anotado en la traza).
  */
 export async function applyShocks(
   mcp: McpClient,
@@ -118,20 +160,13 @@ export async function applyShocks(
 ): Promise<ApplyResult> {
   const notes: string[] = [];
   const proxies: ApplyResult["proxies"] = [];
-  const classes: ClassOrigin[] = [];
-  const unclassified: string[] = [];
-  targets = await Promise.all(
-    targets.map(async (t) => {
-      if (!t.symbol || t.iolType === undefined || t.dollar) return t;
-      const r = await resolveAssetClass(mcp, t.symbol, t.iolType, { ...opts.web, log });
-      if (!r) {
-        unclassified.push(t.symbol);
-        return t;
-      }
-      classes.push({ symbol: t.symbol, ...r });
-      return { ...t, assetClass: r.assetClass, ...(r.sector ? { sector: r.sector } : {}) };
-    }),
-  );
+  let classes: ClassOrigin[];
+  let unclassified: string[];
+  if (opts.preclassified) {
+    ({ classes, unclassified } = opts.preclassified);
+  } else {
+    ({ targets, classes, unclassified } = await classifyTargets(mcp, targets, opts, log));
+  }
   const noData = (t: StressTarget, why: string): PositionImpact => {
     notes.push(`${t.label}: ${why}; queda sin datos`);
     return {
@@ -173,19 +208,43 @@ export async function applyShocks(
     }
     const assetClass = assetClassLabel(t.assetClass, t.sector);
     if (t.assetClass === "pesos") {
-      // Las LECAP de hoy no existían en crisis pasadas e IOL no guarda historia de
-      // tasas de caución: en pesos nominales el capital no cae. La pérdida real (en dólares) va a la traza.
+      // 1) Precios reales del instrumento en pesos (o de otro en pesos de la cartera) en la ventana.
+      const pesoPeers = targets.filter((o) => o !== t && o.symbol && o.assetClass === "pesos").map((o) => o.symbol!);
+      const own = t.symbol ? await computeShock(mcp, t.symbol, crisis, "pesos", log, { peers: pesoPeers }) : null;
+      if (own) {
+        if (own.proxy) proxies.push({ symbol: own.proxy, proxy: own.symbolUsed, source: "cartera" });
+        notes.push(`${t.label}: shock de get_price_history de ${own.symbolUsed} (${own.first.date} → ${own.last.date})`);
+        impacts.push({
+          label: own.proxy ? `${t.label} (proxy: ${own.symbolUsed})` : t.label,
+          ...(t.symbol ? { symbol: t.symbol } : {}),
+          assetClass,
+          shockPct: round(own.pct, 4),
+          impact: { currency: "ARS", amount: round(t.value * own.pct, 2) },
+          ...(own.proxy ? { proxy: true } : {}),
+        });
+        continue;
+      }
+      // 2) Sin historia propia (las LECAP/cauciones de hoy no existían): la pérdida del peso medida
+      // con el dólar implícito (par bono en pesos / bono en dólares) de IOL en esa ventana.
       const d = await getDollar();
+      if (!d) {
+        impacts.push(noData(t, `sin precios en pesos ni del dólar implícito en ${crisis.name}`));
+        continue;
+      }
+      const pesoPct = 1 / (1 + d.pct) - 1;
+      const pair = d.pair.join("/");
+      proxies.push({ symbol: t.symbol ?? t.label, proxy: `dólar implícito ${pair}` });
       notes.push(
-        `${t.label}: en pesos nominales no cae (sin historia de tasas en IOL)` +
-          (d ? `; medido en dólares perdería ${(100 * (1 / (1 + d.pct) - 1)).toFixed(1)}% (dólar implícito ${pctText(d.pct)})` : ""),
+        `${t.label}: sin historia de precios en IOL para la ventana; pérdida medida en dólares con el dólar implícito ` +
+          `${pair} de get_price_history (${pctText(d.pct)} → el peso pierde ${pctText(pesoPct)})`,
       );
       impacts.push({
-        label: `${t.label} (en pesos, sin shock nominal)`,
+        label: `${t.label} (medido en dólares: dólar ${pair} ${pctText(d.pct)})`,
         ...(t.symbol ? { symbol: t.symbol } : {}),
         assetClass,
-        shockPct: 0,
-        impact: { currency: "ARS", amount: 0 },
+        shockPct: round(pesoPct, 4),
+        impact: { currency: "ARS", amount: round(t.value * pesoPct, 2) },
+        proxy: true,
       });
       continue;
     }
@@ -213,6 +272,10 @@ export async function applyShocks(
     });
   }
 
+  // Una fila por objetivo, en orden: la opción del Recomendador viaja como clave de fila.
+  targets.forEach((t, i) => {
+    if (t.optionId && impacts[i]) impacts[i] = { ...impacts[i], optionId: t.optionId };
+  });
   const value = targets.reduce((acc, t) => acc + t.value, 0);
   const amount = impacts.reduce((acc, i) => acc + i.impact.amount, 0);
   return {

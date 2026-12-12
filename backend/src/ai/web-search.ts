@@ -1,7 +1,8 @@
 /**
  * Pregunta a Claude con la herramienta de búsqueda web de Anthropic (server tool `web_search`).
  * Se usa para reemplazar datos fijos (catálogo de crisis, reglas de impuestos, sectores) por
- * información buscada en internet, siempre con un fallback local si no hay key o la API falla.
+ * información buscada en internet. Sin key devuelve `null` (o usa `claude -p` en desarrollo) y si la
+ * API falla tira error: cada llamador decide qué hacer (en general, marcar el dato como "sin datos").
  *
  * Sin dependencias: `fetch` directo a la Messages API. En tests se pasa `fetchImpl`.
  */
@@ -30,7 +31,8 @@ export interface WebSearchOptions {
   system?: string;
 }
 
-export const WEB_SEARCH_MODEL = "claude-sonnet-5-5";
+/** Modelo por defecto; se cambia con `WEB_SEARCH_MODEL` (o `opts.model`). */
+export const WEB_SEARCH_MODEL = process.env.WEB_SEARCH_MODEL || "claude-sonnet-5-5";
 
 /** `null` si no hay API key: el llamador usa su fallback local. Tira error si la API falla. */
 export async function askWithWebSearch(prompt: string, opts: WebSearchOptions = {}): Promise<WebAnswer | null> {

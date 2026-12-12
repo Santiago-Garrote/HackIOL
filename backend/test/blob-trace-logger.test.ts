@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
+import { fakeMcp } from "./helpers/fake-mcp.js";
 import { BlobTraceLogger, type BlobContainer } from "../src/traces/index.js";
 
 /** Doble de un container de blobs: un Map, como si fuera el storage que sobrevive al proceso. */
@@ -56,12 +56,18 @@ describe("BlobTraceLogger", () => {
   it("the app persists route traces and serves ones only the container has", async () => {
     const blobs = new Map<string, string>();
     const config = loadConfig({});
-    const app = createApp({ config, mcp: new FixtureMcpClient(), traces: new BlobTraceLogger(memoryContainer(blobs)) });
+    const app = createApp({ config, mcp: fakeMcp({}), traces: new BlobTraceLogger(memoryContainer(blobs)) });
     try {
-      const res = await app.request("/stress", {
+      const res = await app.request("/rules/fire", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ headline: "Sorpresa electoral en las PASO: se dispara el riesgo país", profile: "moderado" }),
+        body: JSON.stringify({
+          rule: { id: "ociosa", name: "Plata ociosa a caución", description: "x" },
+          profile: "moderado",
+          balance: { ars: 1_000_000, usd: 0 },
+          steps: ["Hay plata ociosa"],
+          proposal: { id: "o1", title: "Caución a 1 día", instrument: "caucion" },
+        }),
       });
       const { traceId } = (await res.json()) as { traceId: string };
       await new Promise((r) => setTimeout(r, 0));
@@ -75,7 +81,7 @@ describe("BlobTraceLogger", () => {
       expect(await got.json()).toEqual({ ...saved, id: "trace-old" });
       expect((await app.request("/traces/trace-nope")).status).toBe(404);
     } finally {
-      createApp({ config, mcp: new FixtureMcpClient() }); // deja de persistir para los demás tests
+      createApp({ config, mcp: fakeMcp({}) }); // deja de persistir para los demás tests
     }
   });
 });

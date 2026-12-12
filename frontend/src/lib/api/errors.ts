@@ -36,7 +36,7 @@ export interface ErrorInfo {
   message: string;
 }
 
-/** Qué mostrar para un error cualquiera, venga del backend, del mock o de otro lado. */
+/** Qué mostrar para un error cualquiera, venga del backend o de otro lado. */
 export function describeError(error: unknown): ErrorInfo {
   if (error instanceof ApiError) {
     if (error.unavailable) {

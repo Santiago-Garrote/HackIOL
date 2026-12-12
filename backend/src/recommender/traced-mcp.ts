@@ -1,7 +1,8 @@
 import type { McpClient } from "../mcp/types.js";
 import { addStep } from "../traces/store.js";
 import { now } from "../util.js";
-import { FIXED_FEE_RATE, feePercent, type FeeRate } from "./options/fee-rate.js";
+import { UNKNOWN_FEE_RATE, feePercent, type FeeRate } from "./options/fee-rate.js";
+import { FEE_UNKNOWN_TEXT } from "./options/fees.js";
 
 /** El Recomendador solo lee y valida: nunca `place_*`, `accept_ddjj` ni `update_access_mode`. */
 const ALLOWED = /^(get_|simulate_|validate_)/;
@@ -12,10 +13,10 @@ const MAX_RESULT_CHARS = 4000;
 /**
  * Envuelve el `McpClient` de una recomendación: cada tool de IOL que se llama queda en la traza
  * con sus argumentos, la respuesta y la hora. `get_*` y `simulate_*` son pasos `data`;
- * `validate_*` son pasos `validation` con las comisiones que informó IOL (o la estimación que usamos).
+ * `validate_*` son pasos `validation` con las comisiones que informó IOL (o la tasa medida en la cuenta, o "sin informar").
  * Rechaza cualquier tool que no sea de lectura o validación.
  */
-export function tracedMcp(mcp: McpClient, traceId: string, fee: FeeRate = FIXED_FEE_RATE): McpClient {
+export function tracedMcp(mcp: McpClient, traceId: string, fee: FeeRate = UNKNOWN_FEE_RATE): McpClient {
   return {
     async callTool<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
       if (!ALLOWED.test(name)) throw new Error(`El Recomendador no puede llamar a ${name}`);
@@ -89,18 +90,17 @@ function describeValidation(name: string, args: Record<string, unknown>, raw: un
   const fees =
     reported !== undefined
       ? { source: "IOL", value: reported }
-      : name === "validate_order"
+      : name === "validate_order" && fee.source === "iol"
         ? {
-            source: "estimación",
+            source: "medida",
             rate: fee.rate,
-            rateSource: fee.source,
             sample: fee.sample,
-            note:
-              fee.source === "iol"
-                ? `IOL no informó comisiones: se usa ${feePercent(fee)} por punta, lo cobrado en ${fee.sample} órdenes reales de la cuenta`
-                : "IOL no informó comisiones: se usa 0,5% por punta",
+            note: `IOL no informó comisiones: se usa ${feePercent(fee)} por punta, lo cobrado en ${fee.sample} órdenes reales de la cuenta`,
           }
-        : { source: "ninguna", note: "IOL no informó comisiones: se toman como $0" };
+        : {
+            source: "sin informar",
+            note: `IOL no informó comisiones${name === "validate_order" ? " y no hay órdenes ejecutadas para medirlas" : ""}: ${FEE_UNKNOWN_TEXT}; no se restan`,
+          };
   const feesText = reported !== undefined ? "con comisiones de IOL" : "sin comisiones informadas";
   return { summary: `IOL ${name}${what}: ${status}${detail} (${feesText})`, fees };
 }

@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import { forgetLocalCrises, getCrisis, rememberCrisis } from "../src/stress/crises.js";
 import { clearDiscoveryCache, discoverCrisis, NO_AI_REASON, toCrisis } from "../src/stress/discover.js";
-import { PASO_2019 } from "./stress-fakes.js";
+import { PASO_2019, fakeIolMcp } from "./stress-fakes.js";
 import { getTrace } from "../src/traces/store.js";
 
 const TODAY = new Date("2026-12-12T12:00:00Z");
@@ -108,7 +107,7 @@ describe("POST /stress con antecedente de internet", () => {
   it("titular → análogo de internet, shocks de IOL y fuentes en la traza", async () => {
     const app = createApp({
       config: loadConfig({}),
-      mcp: new FixtureMcpClient(),
+      mcp: fakeIolMcp(),
       discover: (h) => discoverCrisis(h, { apiKey: "k", fetchImpl: fakeFetch(PROPOSAL), today: TODAY }),
     });
     const res = await app.request("/stress", {
@@ -127,7 +126,7 @@ describe("POST /stress con antecedente de internet", () => {
   });
 
   it("sin IA configurada → noPrecedent con el motivo en la respuesta y la traza", async () => {
-    const app = createApp({ config: loadConfig({}), mcp: new FixtureMcpClient() });
+    const app = createApp({ config: loadConfig({}), mcp: fakeIolMcp() });
     const res = await post(app, "Sorpresa electoral en las PASO");
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -140,7 +139,7 @@ describe("POST /stress con antecedente de internet", () => {
   it("la IA no encuentra antecedente → noPrecedent con \"no se encontró\"", async () => {
     const app = createApp({
       config: loadConfig({}),
-      mcp: new FixtureMcpClient(),
+      mcp: fakeIolMcp(),
       discover: (h) => discoverCrisis(h, { apiKey: "k", fetchImpl: fakeFetch({ name: null }), today: TODAY }),
     });
     const body = await (await post(app, "Messi gana otro Balón de Oro")).json();
@@ -152,7 +151,7 @@ describe("POST /stress con antecedente de internet", () => {
     rememberCrisis(PASO_2019);
     const app = createApp({
       config: loadConfig({}),
-      mcp: new FixtureMcpClient(),
+      mcp: fakeIolMcp(),
       discover: (h) => discoverCrisis(h, { apiKey: "k", fetchImpl: fakeFetch({ reuse: PASO_2019.id, reason: "Igual que 2019" }), today: TODAY }),
     });
     const body = await (await post(app, "Sorpresa electoral")).json();

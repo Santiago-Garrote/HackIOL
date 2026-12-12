@@ -30,7 +30,7 @@ export function toBalance(raw: IolBalance, asOf: Date = new Date()): Balance {
   };
 }
 
-/** `GET /balance` → `Balance`, from the MCP's `get_balance` (live or fixture per MCP_MODE). */
+/** `GET /balance` → `Balance`, from the IOL MCP's `get_balance`. */
 export function balanceRoutes(deps: RouteDeps) {
   return new Hono().get("/balance", async (c) => {
     try {

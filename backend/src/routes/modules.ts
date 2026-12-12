@@ -14,8 +14,20 @@ import { readJson, requireProfile, type RouteDeps } from "./deps.js";
 interface IolPosition {
   quantity: number;
   unit_price: number;
+  lot_price?: number;
   average_entry_lot_price: number;
-  asset: { symbol: string; description: string; type: string; units_per_lot: number };
+  asset: { symbol: string; description: string; type: string; units_per_lot?: number };
+}
+
+/**
+ * Unidades por lote de una posición: las que informa IOL o, si no, lote ÷ unidad (los dos de IOL).
+ * `null` si IOL no da cómo pasar de lote a unidad: no se supone 1.
+ */
+export function positionUnitsPerLot(p: IolPosition): number | null {
+  const u = p.asset.units_per_lot;
+  if (typeof u === "number" && u > 0) return u;
+  if (typeof p.lot_price === "number" && p.lot_price > 0 && p.unit_price > 0) return Math.round((p.lot_price / p.unit_price) * 1e6) / 1e6;
+  return null;
 }
 
 type AssetType = "accion" | "bono" | "letra";
@@ -60,12 +72,19 @@ interface IolQuote {
   unit_price?: number;
 }
 
-/** Último precio por unidad de una cotización de `get_asset_quote` (lote ÷ unidades por lote). */
+/**
+ * Último precio por unidad de una cotización de `get_asset_quote` (lote ÷ unidades por lote).
+ * Si IOL no informa ni el precio unitario ni las unidades por lote, no hay precio (no se supone 1).
+ */
 export function quoteFromIol(symbol: string, raw: unknown) {
   const q = unwrap<IolQuote>(raw) ?? {};
   const lot = q.trade?.lot_price?.value;
-  const units = q.trade?.units_per_lot ?? q.units_per_lot ?? 1;
-  const price = Number.isFinite(q.unit_price) ? (q.unit_price as number) : typeof lot === "number" ? lot / (units || 1) : NaN;
+  const units = q.trade?.units_per_lot ?? q.units_per_lot;
+  const price = Number.isFinite(q.unit_price)
+    ? (q.unit_price as number)
+    : typeof lot === "number" && typeof units === "number" && units > 0
+      ? lot / units
+      : NaN;
   if (!Number.isFinite(price) || price <= 0) return undefined;
   return {
     symbol,
@@ -121,7 +140,7 @@ export function modulesRoutes(deps: RouteDeps) {
         assetType: assetType(p.asset.type),
         quantity: p.quantity,
         price: p.unit_price,
-        averageEntryPrice: p.average_entry_lot_price / (p.asset.units_per_lot || 1),
+        averageEntryPrice: ((u) => (u == null ? null : p.average_entry_lot_price / u))(positionUnitsPerLot(p)),
       }));
       return c.json({ positions, asOf: new Date().toISOString() });
     })

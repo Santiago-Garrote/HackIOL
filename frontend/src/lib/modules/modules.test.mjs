@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  applyShock,
   evaluateGuardian,
   guardPrice,
   guardsFor,
@@ -79,21 +78,24 @@ test("guardián: precio de los SL/TP armados en IOL y filtro por activo", () => 
   assert.deepEqual(guardsFor("ggal", [sl, tpPct, off]).map((g) => g.id), ["1"]);
 });
 
-test("guardián: la simulación mueve los precios sin tocar los originales", () => {
-  const shocked = applyShock([ggal], -0.2);
-  assert.equal(shocked[0].price, 3600);
-  assert.equal(ggal.price, 4500);
-  assert.equal(applyShock([ggal], 0)[0], ggal);
-});
-
 test("guardián: propone una venta (nunca compra) por toda la tenencia, enlazada a la traza", () => {
   const [alert] = evaluateGuardian([ggal], [{ symbol: "GGAL", stopLossPct: 0.1 }]);
-  const opt = guardianSellOption(alert, ggal, "trace-1");
+  const opt = guardianSellOption(alert, ggal, "trace-1", null);
   assert.equal(opt.order.side, "sell");
   assert.equal(opt.order.quantity, 100);
   assert.equal(opt.kind, "accion");
   assert.equal(opt.traceId, "trace-1");
   assert.ok(opt.netResult.amount < 0, "vender en stop-loss realiza la pérdida");
+  // Sin comisión medida en la cuenta no se inventa una: queda para la validación de IOL.
+  assert.equal(opt.fees.amount, 0);
+  assert.match(opt.explanation, /la informa IOL al validar/);
+});
+
+test("guardián: con la comisión que IOL cobró en la cuenta, la descuenta de la venta", () => {
+  const [alert] = evaluateGuardian([ggal], [{ symbol: "GGAL", stopLossPct: 0.1 }]);
+  const opt = guardianSellOption(alert, ggal, "trace-1", 0.005);
+  assert.equal(opt.fees.amount, 450_000 * 0.005);
+  assert.equal(opt.finalAmount.amount, 450_000 - 2_250);
 });
 
 test("guardián: la traza arranca con el disparador SL/TP y nombra el camino en vivo", () => {
@@ -151,6 +153,8 @@ test("cobros: la traza marca como elegido el cobro que el usuario quiso planear"
 // ---------- Seguro con opciones ----------
 
 const spot = { ...ggal, price: 4981.87 };
+/** Acciones por contrato que informa IOL para la serie (en la app, `GET /reference/contract/:symbol`). */
+const LOT = 100;
 const puts = [
   { symbol: "GFGV4800DI", underlying: "GGAL", strike: 4800, expiration: "2026-12-18", ask: 29, delta: -0.2 },
   { symbol: "GFGV4400FE", underlying: "GGAL", strike: 4400, expiration: "2027-02-19", ask: 91.938, delta: -0.16 },
@@ -160,7 +164,7 @@ const puts = [
 ];
 
 test("seguro: elige el vencimiento de 30+ días y el ejercicio más alto debajo del 93 %", () => {
-  const s = suggestProtectivePut(spot, puts, "2026-12-12");
+  const s = suggestProtectivePut(spot, puts, "2026-12-12", LOT);
   assert.equal(s.put.symbol, "GFGV4600FE");
   assert.equal(s.contracts, 1);
   assert.ok(Math.abs(s.premium - 13_426.5) < 1e-6);
@@ -169,19 +173,29 @@ test("seguro: elige el vencimiento de 30+ días y el ejercicio más alto debajo 
 });
 
 test("seguro: sin un contrato entero o sin puts con precio, no hay sugerencia", () => {
-  assert.equal(suggestProtectivePut({ ...spot, quantity: 99 }, puts, "2026-12-12"), null);
-  assert.equal(suggestProtectivePut(spot, puts.map((p) => ({ ...p, ask: null })), "2026-12-12"), null);
-  assert.equal(suggestProtectivePut(spot, puts.slice(0, 1), "2026-12-12"), null);
+  assert.equal(suggestProtectivePut({ ...spot, quantity: 99 }, puts, "2026-12-12", LOT), null);
+  assert.equal(suggestProtectivePut(spot, puts.map((p) => ({ ...p, ask: null })), "2026-12-12", LOT), null);
+  assert.equal(suggestProtectivePut(spot, puts.slice(0, 1), "2026-12-12", LOT), null);
+  assert.equal(suggestProtectivePut(spot, puts, "2026-12-12", 0), null, "sin tamaño de contrato de IOL no hay cálculo");
 });
 
 test("seguro: la orden es una compra de put en BYMA (lo único que la política permite en opciones)", () => {
-  const s = suggestProtectivePut(spot, puts, "2026-12-12");
-  const opt = insuranceOption(s, "trace-2");
+  const s = suggestProtectivePut(spot, puts, "2026-12-12", LOT);
+  const opt = insuranceOption(s, "trace-2", null);
   assert.equal(opt.kind, "opcion");
   assert.deepEqual(opt.order, { type: "order", symbol: "GFGV4600FE", market: "BCBA", side: "buy", quantity: 1, settlementTerm: "t0" });
   assert.match(opt.order.symbol, /^[A-Z]{3}V\d/);
   const req = insuranceTraceRequest(spot, s, "agresivo");
   assert.equal(req.module, "seguro");
-  assert.deepEqual(req.data.tools, ["get_portfolio", "get_options_chain"]);
+  assert.deepEqual(req.data.tools, ["get_portfolio", "get_options_chain", "get_asset_quote"]);
   assert.equal(req.alternatives.find((a) => a.verdict === "elegida").label.startsWith("GFGV4600FE"), true);
+});
+
+test("seguro: el tamaño del contrato que informa IOL cambia contratos y prima", () => {
+  const s = suggestProtectivePut({ ...spot, quantity: 100 }, puts, "2026-12-12", 50);
+  assert.equal(s.contracts, 2);
+  assert.equal(s.contractSize, 50);
+  assert.ok(Math.abs(s.premium - 134.265 * 50 * 2) < 1e-6);
+  const opt = insuranceOption(s, "trace-3", 0.01);
+  assert.ok(Math.abs(opt.fees.amount - s.premium * 0.01) < 1e-6);
 });

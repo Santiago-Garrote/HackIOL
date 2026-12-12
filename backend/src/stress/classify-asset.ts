@@ -84,7 +84,7 @@ async function fromIol(mcp: McpClient, symbol: string, iolType: string, opts: Re
     info = await mcp.callTool("get_asset_info", args);
     opts.log?.push({ tool: "get_asset_info", args });
   } catch {
-    // sin fixture o IOL caído: queda el `type` del portfolio, que también es de IOL.
+    // IOL no lo informó o falló: queda el `type` del portfolio, que también es de IOL.
   }
   return classFromIolInfo(symbol, info, iolType);
 }

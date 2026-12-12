@@ -1,18 +1,14 @@
 import type { McpClient } from "../../mcp/types.js";
-import { ORDER_FEE_RATE } from "./fees.js";
 
 /**
- * Comisión por punta que usa el Recomendador.
+ * Comisión por punta que usa el Recomendador cuando IOL no la informa al validar la orden.
  * - `iol`: la que IOL cobró de verdad en las últimas órdenes ejecutadas de la cuenta (`sample` órdenes).
- * - `fija`: no hubo muestra (cuenta sin órdenes, modo fixture o IOL falló): `ORDER_FEE_RATE`.
+ * - `desconocida`: no hubo muestra (cuenta sin órdenes o IOL falló). No se inventa una tasa: la
+ *   comisión queda "IOL la informa al validar" y no se resta (ver `fees.ts`).
  */
-export interface FeeRate {
-  rate: number;
-  source: "iol" | "fija";
-  sample: number;
-}
+export type FeeRate = { rate: number; source: "iol"; sample: number } | { rate: null; source: "desconocida"; sample: 0 };
 
-export const FIXED_FEE_RATE: FeeRate = { rate: ORDER_FEE_RATE, source: "fija", sample: 0 };
+export const UNKNOWN_FEE_RATE: FeeRate = { rate: null, source: "desconocida", sample: 0 };
 
 /** Cuántas órdenes ejecutadas mirar como máximo. */
 export const MAX_SAMPLE = 10;
@@ -35,14 +31,14 @@ export function resetFeeRateCache(): void {
 /**
  * Comisión efectiva (comisión / monto operado) de hasta `MAX_SAMPLE` compras o ventas ya ejecutadas
  * en los últimos 30 días: `get_activities` da los `transaction_id` y `get_order_status` las comisiones.
- * Usa solo tools de lectura. Se queda con la mediana; si no hay muestra o algo falla, `ORDER_FEE_RATE`.
+ * Usa solo tools de lectura. Se queda con la mediana; si no hay muestra o algo falla, `UNKNOWN_FEE_RATE`.
  * Cache de 1 hora y una sola consulta en vuelo.
  */
 export function loadFeeRate(mcp: McpClient, nowMs = Date.now()): Promise<FeeRate> {
   if (cached && cached.until > nowMs) return Promise.resolve(cached.value);
   if (inFlight) return inFlight;
   inFlight = computeFeeRate(mcp)
-    .catch(() => FIXED_FEE_RATE)
+    .catch(() => UNKNOWN_FEE_RATE)
     .then((value) => {
       cached = { value, until: nowMs + (value.source === "iol" ? CACHE_MS : FALLBACK_CACHE_MS) };
       return value;
@@ -58,7 +54,7 @@ async function computeFeeRate(mcp: McpClient): Promise<FeeRate> {
   const start = new Date(end.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
   const raw = await mcp.callTool("get_activities", { start_date: isoDate(start), end_date: isoDate(end) });
   const ids = tradeIds(firstArray(unwrap(raw))).slice(0, MAX_SAMPLE);
-  if (ids.length === 0) return FIXED_FEE_RATE;
+  if (ids.length === 0) return UNKNOWN_FEE_RATE;
 
   const rates = await Promise.all(
     ids.map(async (id) => {
@@ -70,9 +66,9 @@ async function computeFeeRate(mcp: McpClient): Promise<FeeRate> {
     }),
   );
   const valid = rates.filter((r): r is number => r != null);
-  if (valid.length === 0) return FIXED_FEE_RATE;
+  if (valid.length === 0) return UNKNOWN_FEE_RATE;
   const rate = median(valid);
-  if (!(rate > 0 && rate < MAX_SANE_RATE)) return FIXED_FEE_RATE;
+  if (!(rate > 0 && rate < MAX_SANE_RATE)) return UNKNOWN_FEE_RATE;
   return { rate: Math.round(rate * 1e6) / 1e6, source: "iol", sample: valid.length };
 }
 
@@ -108,17 +104,10 @@ export function orderFeeRate(order: unknown): number | null {
   return rate > 0 && rate < MAX_SANE_RATE ? rate : null;
 }
 
-/** La tasa en %, como la mostramos (la fija queda igual que antes: "0.5%"). */
+/** La tasa en %, como la mostramos; sin medir, "IOL la informa al validar". */
 export function feePercent(fee: FeeRate): string {
-  if (fee.source === "fija") return `${fee.rate * 100}%`;
+  if (fee.source !== "iol") return "IOL la informa al validar";
   return `${(fee.rate * 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}%`;
-}
-
-/** Cómo se cuenta la comisión en los textos de las opciones. */
-export function feeRateText(fee: FeeRate): string {
-  return fee.source === "iol"
-    ? `lo que IOL te cobró en ${fee.sample === 1 ? "tu última orden ejecutada" : `tus últimas ${fee.sample} órdenes ejecutadas`}`
-    : "lo que IOL cobró hoy en compras reales de bonos";
 }
 
 function median(xs: number[]): number {

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
 import type { McpClient } from "../../src/mcp/types.js";
 import { recommend } from "../../src/recommender/index.js";
-import { loadFeeRate, orderFeeRate, resetFeeRateCache } from "../../src/recommender/options/fee-rate.js";
-import { ORDER_FEE_RATE } from "../../src/recommender/options/fees.js";
+import { resetDiscoveryCache } from "../../src/recommender/market-discovery.js";
+import { UNKNOWN_FEE_RATE, loadFeeRate, orderFeeRate, resetFeeRateCache } from "../../src/recommender/options/fee-rate.js";
 import { getTrace } from "../../src/traces/store.js";
+import { iolMcp } from "./iol.js";
 
 interface FakeOrder {
   status?: string;
@@ -36,7 +36,10 @@ function fakeMcp(activities: unknown, orders: Record<number, FakeOrder | Error>)
 
 const trade = (id: number, type = "Compra") => ({ transaction_id: id, type, status: "Terminada" });
 
-beforeEach(() => resetFeeRateCache());
+beforeEach(() => {
+  resetFeeRateCache();
+  resetDiscoveryCache();
+});
 
 describe("loadFeeRate", () => {
   it("calcula la comisión efectiva con las órdenes ejecutadas de la cuenta", async () => {
@@ -56,16 +59,15 @@ describe("loadFeeRate", () => {
     await expect(loadFeeRate(mcp)).resolves.toEqual({ rate: 0.004, source: "iol", sample: 1 });
   });
 
-  it("sin órdenes en la cuenta usa la tasa fija", async () => {
+  it("sin órdenes en la cuenta la comisión queda sin informar (no hay tasa fija)", async () => {
     const { mcp } = fakeMcp([{ transaction_id: 3, type: "Depósito" }], {});
-    await expect(loadFeeRate(mcp)).resolves.toEqual({ rate: ORDER_FEE_RATE, source: "fija", sample: 0 });
+    await expect(loadFeeRate(mcp)).resolves.toEqual(UNKNOWN_FEE_RATE);
+    expect(UNKNOWN_FEE_RATE).toEqual({ rate: null, source: "desconocida", sample: 0 });
   });
 
-  it("si IOL falla (o es modo fixture, sin get_activities) usa la tasa fija", async () => {
+  it("si IOL falla la comisión queda sin informar", async () => {
     const { mcp } = fakeMcp(new Error("sin red"), {});
-    await expect(loadFeeRate(mcp)).resolves.toEqual({ rate: ORDER_FEE_RATE, source: "fija", sample: 0 });
-    resetFeeRateCache();
-    await expect(loadFeeRate(new FixtureMcpClient())).resolves.toMatchObject({ source: "fija" });
+    await expect(loadFeeRate(mcp)).resolves.toEqual(UNKNOWN_FEE_RATE);
   });
 
   it("descarta comisiones absurdas, órdenes sin ejecutar y get_order_status que fallan", async () => {
@@ -76,7 +78,7 @@ describe("loadFeeRate", () => {
       4: new Error("boom"),
       5: { status: "Terminada", operation_amount: 0, fees_ars: 5 },
     });
-    await expect(loadFeeRate(mcp)).resolves.toEqual({ rate: ORDER_FEE_RATE, source: "fija", sample: 0 });
+    await expect(loadFeeRate(mcp)).resolves.toEqual(UNKNOWN_FEE_RATE);
     expect(orderFeeRate({ status: "Terminada", operation_amount: 1000, fees_ars: 40 })).toBeNull();
     expect(orderFeeRate({ status: "Terminada", operation_amount: 1000, fees_ars: 5 })).toBe(0.005);
   });
@@ -98,7 +100,7 @@ describe("recommend con la comisión de la cuenta", () => {
   const request = { text: "Tengo 1 millón por 30 días", profile: "moderado" } as const;
 
   it("usa la tasa real y lo dice en las opciones y en la traza", async () => {
-    const fixtures = new FixtureMcpClient();
+    const fixtures = iolMcp();
     const { mcp: orders } = fakeMcp([trade(1), trade(2)], {
       1: { status: "Terminada", operation_amount: 100_000, fees_ars: 600 },
       2: { status: "Terminada", operation_amount: 100_000, fees_ars: 600 },
@@ -109,17 +111,20 @@ describe("recommend con la comisión de la cuenta", () => {
     const res = await recommend(request, mcp);
     const lecap = res.options.find((o) => o.kind === "lecap")!;
     expect(lecap.fees.amount).toBeCloseTo(1_000_000 - 1_000_000 / 1.006, 1);
-    expect(lecap.risks.join(" ")).toContain("lo que IOL te cobró en tus últimas 2 órdenes ejecutadas");
+    expect(lecap.risks.join(" ")).toContain("la tasa que IOL te cobró en tus últimas 2 órdenes ejecutadas");
     const steps = getTrace(res.traceId)!.steps;
     expect(steps.some((s) => s.summary.includes("calculada con 2 órdenes reales de la cuenta"))).toBe(true);
   });
 
-  it("sin muestra usa 0,5% fijo y la traza lo dice", async () => {
-    const res = await recommend(request, new FixtureMcpClient());
+  it("sin muestra no inventa una tasa: la comisión queda \"IOL la informa al validar\" y la traza lo dice", async () => {
+    const res = await recommend(request, iolMcp());
     const lecap = res.options.find((o) => o.kind === "lecap")!;
-    expect(lecap.fees.amount).toBeCloseTo(1_000_000 - 1_000_000 / 1.005, 1);
-    expect(lecap.risks.join(" ")).toContain("0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos");
+    expect(lecap.fees.amount).toBe(0);
+    expect(lecap.risks.some((r) => r.startsWith("Comisión sin informar") && r.includes("IOL la informa al validar"))).toBe(true);
     const steps = getTrace(res.traceId)!.steps;
-    expect(steps.some((s) => s.summary.includes("estimación fija"))).toBe(true);
+    expect(steps.some((s) => s.summary.startsWith("Comisión por punta sin medir"))).toBe(true);
+    const decision = steps.find((s) => s.step === "decision")!;
+    expect(JSON.stringify(decision.detail)).toContain("comisión sin informar");
+    expect(JSON.stringify(steps)).not.toMatch(/0[.,]5 ?%/);
   });
 });

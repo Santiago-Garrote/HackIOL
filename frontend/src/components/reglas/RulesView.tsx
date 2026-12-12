@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, API_MODE } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
+import { getReferenceRates } from "@/lib/api/reference";
 import { clearLocalRules, readLocalRules } from "@/lib/localRules";
 import type { Balance, Option, Profile } from "@/lib/contracts";
 import { formatARS, formatUSD } from "@/lib/format";
@@ -37,12 +38,12 @@ type CheckState =
   | { status: "done"; balance: Balance; results: Record<string, RuleResult> };
 
 /**
- * Reglas guardadas. En modo live vienen del backend; la primera vez, si el backend no tiene
+ * Reglas guardadas en el backend. La primera vez, si el backend no tiene
  * ninguna y este navegador sí (de antes), se suben y se borran de localStorage.
  */
 async function loadRules(): Promise<StandingRule[]> {
   const saved = await api.getRules();
-  if (API_MODE !== "live" || saved.length > 0) return saved;
+  if (saved.length > 0) return saved;
   const local = readLocalRules();
   if (local.length === 0) return saved;
   const migrated = await api.saveRules(local);
@@ -52,10 +53,10 @@ async function loadRules(): Promise<StandingRule[]> {
 
 /** Revisa cada regla contra el saldo. Las que se activan abren su traza (disparador = la regla). */
 async function runCheck(rules: StandingRule[], profile: Profile): Promise<{ balance: Balance; results: Record<string, RuleResult> }> {
-  const balance = await api.getBalance();
+  const [balance, ref] = await Promise.all([api.getBalance(), getReferenceRates()]);
   const results: Record<string, RuleResult> = {};
   for (const rule of rules) {
-    const evaluation = evaluateRule(rule, balance);
+    const evaluation = evaluateRule(rule, balance, ref);
     if (!evaluation.fired) {
       results[rule.id] = { evaluation };
       continue;

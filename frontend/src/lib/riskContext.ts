@@ -38,11 +38,16 @@ export function assetClassToKind(assetClass: string, symbol?: string): Instrumen
 /**
  * `StressResponse` → `RiskContext`: el análogo y, por cada tipo de instrumento, el
  * promedio de los shocks de las posiciones de ese tipo. Sin análogo no hay contexto.
+ * Los activos sin datos (`noData`: sin precios de la crisis) no suman: su `shockPct` no es un
+ * 0 % medido. Si ninguno tiene datos, el contexto va sin shocks y con `noPrecedent`, así el
+ * Recomendador no reordena por un escenario que no pudimos medir.
  */
 export function stressToRiskContext(res: StressResponse): RiskContext | null {
   if (!res.analog) return null;
+  const measured = res.impacts.filter((i) => !i.noData);
+  if (measured.length === 0) return { analogId: res.analog.id, analogName: res.analog.name, noPrecedent: true, shocks: {} };
   const sums: Partial<Record<InstrumentKind, { total: number; n: number }>> = {};
-  for (const impact of res.impacts) {
+  for (const impact of measured) {
     if (!Number.isFinite(impact.shockPct)) continue;
     const kind = assetClassToKind(impact.assetClass, impact.symbol);
     if (!kind) continue;

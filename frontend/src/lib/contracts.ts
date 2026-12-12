@@ -2,7 +2,7 @@
  * Contratos compartidos entre el frontend y el backend.
  *
  * PROVISORIO: espejo de lo que definen #22 (Option contract), #23 (Trace contract)
- * y #25 (API contract with mocks). Cuando esos issues se mergeen, este archivo se
+ * y #25 (API contract). Cuando esos issues se mergeen, este archivo se
  * alinea con ellos. Cualquier cambio acá avisalo en el canal del equipo.
  */
 
@@ -38,6 +38,8 @@ export type OrderIntent =
       market: "BCBA" | "NYSE" | "NASDAQ";
       side: "buy" | "sell";
       amount?: number;
+      /** Moneda de `amount`; sin dato, pesos. Bonos en dólares (AL30D) se compran en USD. */
+      currency?: Currency;
       quantity?: number;
       settlementTerm: "t0" | "t1";
     }
@@ -134,6 +136,62 @@ export interface PositionImpact {
   proxy?: boolean;
   /** true si no se pudo medir: ni IOL ni internet dieron su clase o precios en la crisis. Shock e impacto van en 0. */
   noData?: boolean;
+  /** Id de la opción del Recomendador, cuando se estresan opciones (`optionIds`). Clave de fila en la tabla. */
+  optionId?: string;
+}
+
+/** Cómo le fue al mercado argentino en esa situación: no todas son catástrofes. */
+export type ScenarioTone = "negativa" | "positiva" | "mixta";
+
+/** Una situación histórica parecida al titular, medida con precios de IOL sobre los mismos activos. */
+export interface StressScenario {
+  analog: CrisisAnalog & {
+    /** Qué pasó, una frase. */
+    summary: string;
+    /** Ventana medida, YYYY-MM-DD inclusive. */
+    window: { from: string; to: string };
+    tone: ScenarioTone;
+  };
+  /** Mismas filas y mismo orden en todas las situaciones (cartera u opciones). */
+  impacts: PositionImpact[];
+  total: { pct: number; amount: Money };
+}
+
+export interface StressScope {
+  /**
+   * "todo": cartera u opciones completas; "parcial": solo las filas que tocan el titular;
+   * "mencionada": el usuario dijo qué tiene ("tengo todo en Nvidia y TSMC") y se estresa esa cartera
+   * hipotética (CEDEARs/acciones de BYMA) en vez de la real.
+   */
+  kind: "todo" | "parcial" | "mencionada";
+  /** Clases de activo incluidas (las de `PositionImpact.assetClass`). Vacío con "todo". */
+  assetClasses: string[];
+  /** Símbolos puntuales nombrados en el titular, si hay. */
+  symbols: string[];
+  /** Por qué se eligió ese alcance, una frase. */
+  reason: string;
+  /** Cuántas filas quedaron afuera del estrés. */
+  excluded: number;
+  /** Con "mencionada": los activos que nombró el usuario, ya traducidos a tickers de BYMA. */
+  mentioned?: Array<{ label: string; symbol: string; assetClass: string }>;
+}
+
+/** Rango de una fila (o del total) entre las situaciones, decimal (-0.1 = -10%). */
+export interface ScenarioRange {
+  min: number;
+  avg: number;
+  max: number;
+}
+
+/** Qué veríamos hoy según lo que pasó en las situaciones. */
+export interface StressOutlook {
+  /** Veredicto en castellano rioplatense, 1 o 2 frases cortas (máx. ~220 caracteres), con los números medidos. */
+  summary: string;
+  /** "ia" si la escribió Claude con los números medidos; "calculo" si es el texto armado sin IA. */
+  source: "ia" | "calculo";
+  /** Una por fila de `impacts`, en el mismo orden; `label`/`symbol`/`optionId` copian la fila. */
+  rows: Array<{ label: string; symbol?: string; optionId?: string; range: ScenarioRange }>;
+  total: ScenarioRange;
 }
 
 export interface StressRequest {
@@ -154,6 +212,18 @@ export interface StressResponse {
   total: { pct: number; amount: Money };
   /** Valor de la cartera (o de las opciones estresadas) hoy, en pesos. */
   portfolioValue?: Money;
+  /**
+   * Hasta 3 situaciones históricas parecidas (buenas, malas o mixtas), cada una medida sobre los
+   * mismos activos. `analog`/`impacts`/`total` repiten la primera (la más parecida) por compatibilidad.
+   */
+  scenarios?: StressScenario[];
+  /** Qué veríamos hoy según esas situaciones. Solo si hay al menos una. */
+  outlook?: StressOutlook;
+  /**
+   * Qué parte de la cartera (u opciones) se estresó. Si el titular habla de algo puntual (deuda →
+   * bonos, "el dólar" → activos en dólares, una acción por nombre) se estresa solo eso.
+   */
+  scope?: StressScope;
   traceId: string;
 }
 

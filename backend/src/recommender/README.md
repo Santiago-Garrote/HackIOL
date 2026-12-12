@@ -16,7 +16,8 @@ Hace `parseIntent` → caución, LECAP y MEP en paralelo → `rankOptions`, con 
 - Si el texto no alcanza, tira `HttpError(422, repregunta)`: la ruta responde `422 { error: "¿Para cuántos días?…" }` y el frontend muestra el texto.
 - Una opción que falla o devuelve `null` no rompe la respuesta; si no queda ninguna, `options: []` con el `traceId`.
 - Si IOL no da el dólar MEP, se descarta la opción MEP y `mep` vale 0.
-- Comisiones: MEP y LECAP usan la misma estimación por punta, `ORDER_FEE_RATE` (0,5%) en `options/fees.ts`. La caución queda en $0 porque `validate_caucion` no informa comisiones.
+- Comisiones (`options/fees.ts`): por cada punta, la que informa IOL al validar esa orden (`validate_*`); si no, la tasa que IOL cobró en las últimas órdenes ejecutadas de la cuenta (`loadFeeRate`); si tampoco hay, queda sin informar ("IOL la informa al validar"), no se resta y la opción lo dice en un riesgo que empieza con `FEE_UNKNOWN_PREFIX`. Nunca hay una tasa fija.
+- Instrumentos (`market-discovery.ts`): las curvas salen de `get_yield_curves`, el par MEP/CCL (y el bono en dólares) es el soberano más operado hoy según `get_asset_quote`, y los FCI money market salen de todo el listado de `get_fci_funds`. Cada elección queda en la traza con su motivo.
 
 ## Dónde va cada cosa
 
@@ -31,6 +32,6 @@ Así cada opción es un archivo aparte y varias personas trabajan en paralelo si
 
 ## Reglas
 
-- **Todo recibe un `McpClient`** (`src/mcp/types.ts`), nunca lo crea. Con `MCP_MODE=fixture` las tools responden desde `backend/fixtures/mcp/<tool>.json`; si falta un fixture, el error dice qué archivo crear. Para probar, guardá ahí la respuesta real de la tool.
+- **Todo recibe un `McpClient`** (`src/mcp/types.ts`), nunca lo crea. En producción es el MCP real de IOL; los tests pasan un `fakeMcp` (`test/helpers/fake-mcp.ts`).
 - **Trazas:** `startTrace("recommend")` de `src/traces/store.ts` da el `traceId` que va en la respuesta y en cada `Option`. Agregá pasos con `addStep(traceId, "data" | "reasoning" | "alternatives" | "decision", resumen, detalle?)`. El frontend los muestra con `GET /traces/:id`.
 - El Recomendador solo lee: nunca llama a `place_*` ni a `accept_ddjj`. Ejecutar es de `routes/execute.ts`.

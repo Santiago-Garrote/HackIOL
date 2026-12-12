@@ -3,7 +3,7 @@
  * vienen para lo que tenés en cartera.
  *
  * Camino en vivo: `get_next_corporate_events` por ticker (fecha ex y fecha de pago).
- * El mock usa fechas de los prospectos. Funciones puras, testeables con `node --test`.
+ * Funciones puras, testeables con `node --test`.
  */
 import type { Profile } from "@/lib/contracts";
 import type { CorporateEvent, ModuleTraceRequest, Position } from "./types";

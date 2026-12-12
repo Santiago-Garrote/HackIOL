@@ -2,14 +2,14 @@ import type { InstrumentKind, Option, Profile } from "../contracts.js";
 
 /**
  * Allow-list de tipos de instrumento por perfil (PRODUCT.md):
- * - conservador: caución, LECAP, bonos en USD, MEP y FCI money market;
- * - moderado: lo mismo más bonos en pesos;
+ * - conservador: caución, LECAP, MEP y FCI money market (los bonos en USD son riesgo "alto");
+ * - moderado: lo mismo más bonos en pesos y en dólares;
  * - agresivo: todo.
  *
  * Los únicos FCI que arma el Recomendador son money market, así que `fci` entra en conservador.
  */
-const CONSERVADOR: ReadonlySet<InstrumentKind> = new Set<InstrumentKind>(["caucion", "lecap", "bono_usd", "mep", "fci"]);
-const MODERADO: ReadonlySet<InstrumentKind> = new Set<InstrumentKind>([...CONSERVADOR, "bono_ars"]);
+const CONSERVADOR: ReadonlySet<InstrumentKind> = new Set<InstrumentKind>(["caucion", "lecap", "mep", "fci"]);
+const MODERADO: ReadonlySet<InstrumentKind> = new Set<InstrumentKind>([...CONSERVADOR, "bono_usd", "bono_ars"]);
 
 export function allowedForProfile(kind: InstrumentKind, profile: Profile): boolean {
   if (profile === "agresivo") return true;

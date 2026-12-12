@@ -8,6 +8,7 @@ import type { Option, Profile, RecommendResponse, StressResponse } from "@/lib/c
 import { checkPolicy } from "@/lib/policy";
 import { formatARS, formatChange, formatMoney, formatRate, formatUSD } from "@/lib/format";
 import { useLoad, type Load } from "@/lib/useLoad";
+import { loadHoldingsArs } from "@/lib/holdings";
 import { useProfile } from "@/components/profile/ProfileProvider";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Icon } from "@/components/layout/Icon";
@@ -25,6 +26,7 @@ const EXAMPLES = ["Tengo $500.000 que no uso hasta marzo", "Quiero pasar pesos a
 export default function Home() {
   const { profile } = useProfile();
   const balance = useLoad(() => api.getBalance(), []);
+  const holdings = useLoad(() => loadHoldingsArs(), []);
   const ars = balance.status === "ok" ? balance.data.ars : null;
   const reco = useLoad<RecommendResponse | null>(
     () => (ars && ars > 0 ? api.recommend({ text: `Tengo ${formatARS(ars)} para 30 días`, profile }) : Promise.resolve(null)),
@@ -51,8 +53,17 @@ export default function Home() {
             <div>
               <p className="border-b border-line pb-2.5 text-sm font-medium">Total en Argentina</p>
               <p className="tabular mt-3 text-[28px] font-medium">
-                {balance.status === "ok" ? formatARS(balance.data.ars) : "—"}
+                {balance.status === "ok" ? formatARS(balance.data.ars + (holdings.status === "ok" ? holdings.data : 0)) : "—"}
               </p>
+              {balance.status === "ok" && (
+                <p className="mt-1 text-xs text-muted">
+                  {holdings.status === "ok"
+                    ? `Efectivo ${formatARS(balance.data.ars)} + títulos ${formatARS(holdings.data)}`
+                    : holdings.status === "loading"
+                      ? "Valuando tus títulos…"
+                      : "Solo efectivo: no pudimos valuar tus títulos."}
+                </p>
+              )}
               {balance.status === "loading" && <Spinner label="Consultando tu saldo…" />}
               {balance.status === "error" && <ErrorNote error={balance.error} />}
             </div>

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { RecommendResponse, Trace } from "../src/contracts.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import { toolCalls, traceToPlaybook } from "../src/playbooks/export.js";
+import { fakeMcp } from "./helpers/fake-mcp.js";
+import { RECOMMEND_HANDLERS } from "./helpers/iol-samples.js";
 
 const trace: Trace = {
   id: "trace_test",
@@ -50,7 +51,7 @@ describe("traceToPlaybook", () => {
 });
 
 describe("GET /traces/:id/playbook", () => {
-  const app = createApp({ config: loadConfig({}), mcp: new FixtureMcpClient() });
+  const app = createApp({ config: loadConfig({}), mcp: fakeMcp({ ...RECOMMEND_HANDLERS }) });
 
   it("devuelve el playbook de una recomendación en text/markdown", async () => {
     const rec = await app.request("/recommend", {

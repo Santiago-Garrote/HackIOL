@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RecommendResponse } from "../../src/contracts.js";
-import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
-import { unitFixtures } from "../unit-fixtures.js";
 import type { McpClient } from "../../src/mcp/types.js";
+import { iolHandlers } from "./iol.js";
 import { buildCaucionOption } from "../../src/recommender/options/caucion.js";
 import { getTrace, startTrace } from "../../src/traces/store.js";
 
@@ -10,14 +9,16 @@ type Intent = RecommendResponse["intent"];
 
 const ars = (amount: number, termDays: number): Intent => ({ amount: { currency: "ARS", amount }, termDays });
 
-/** Lee de los fixtures y falla si alguien intenta ejecutar algo. */
+/** Respuestas de IOL de ejemplo (`iol.ts`); falla si alguien intenta ejecutar algo. */
 class GuardedClient implements McpClient {
   calls: string[] = [];
-  constructor(private readonly inner: McpClient = unitFixtures()) {}
-  async callTool<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {
+  constructor(private readonly overrides: Record<string, (args: Record<string, unknown>) => unknown> = {}) {}
+  async callTool<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
     if (name.startsWith("place_") || name === "accept_ddjj") throw new Error(`El Recomendador no puede llamar a ${name}`);
     this.calls.push(name);
-    return this.inner.callTool<T>(name, args);
+    const handler = this.overrides[name] ?? iolHandlers()[name];
+    if (!handler) throw new Error(`sin respuesta para ${name}`);
+    return (await handler(args)) as T;
   }
 }
 
@@ -45,24 +46,21 @@ describe("buildCaucionOption", () => {
     expect(option!.explanation).toContain("11/01/2027");
     expect(option!.explanation).toContain("20,1%");
     expect(option!.risks.length).toBeGreaterThan(0);
-    expect(option!.risks.join(" ")).toContain("no informó comisiones");
+    expect(option!.risks.some((r) => r.startsWith("Comisión sin informar"))).toBe(true);
+    expect(option!.explanation).toContain("no está restada");
 
     const steps = getTrace(trace.id)!.steps;
     expect(steps.some((s) => s.step === "data" && s.summary.includes("20,1%"))).toBe(true);
   });
 
   it("descuenta las comisiones si validate_caucion las informa", async () => {
-    const withFees: McpClient = {
-      async callTool<T>(name: string, args?: Record<string, unknown>) {
-        if (name === "validate_caucion") return { valid: true, validation_id: "x", fees: 120 } as T;
-        return unitFixtures().callTool<T>(name, args);
-      },
-    };
+    const withFees = new GuardedClient({ validate_caucion: () => ({ valid: true, validation_id: "x", fees: 120 }) });
     const option = await buildCaucionOption(ars(1_000_000, 1), withFees, "t");
     // 1.000.000 × 20% × 1/365 = 547,95; menos $120 de comisiones.
     expect(option?.fees.amount).toBe(120);
     expect(option?.finalAmount.amount).toBe(1_000_427.95);
     expect(option?.explanation).toContain("menos $120,00 de comisiones");
+    expect(option?.risks.some((r) => r.startsWith("Comisión sin informar"))).toBe(false);
   });
 
   it("devuelve null si el monto es menor al mínimo de $100.000, sin validar", async () => {
@@ -83,18 +81,24 @@ describe("buildCaucionOption", () => {
   });
 
   it("devuelve null si validate_caucion la rechaza", async () => {
-    const rejecting: McpClient = {
-      async callTool<T>(name: string, args?: Record<string, unknown>) {
-        if (name === "validate_caucion") {
-          return { valid: false, error: "El Monto mín. permitido para este plazo es: AR$100,000.00." } as T;
-        }
-        return unitFixtures().callTool<T>(name, args);
-      },
-    };
+    const rejecting = new GuardedClient({
+      validate_caucion: () => ({ valid: false, error: "El Monto mín. permitido para este plazo es: AR$100,000.00." }),
+    });
     expect(await buildCaucionOption(ars(1_000_000, 30), rejecting, "t")).toBeNull();
   });
 
   it("devuelve null si no hay respuesta de IOL para el plazo", async () => {
-    expect(await buildCaucionOption(ars(1_000_000, 45), new GuardedClient(), "t")).toBeNull();
+    const failing = new GuardedClient({ get_caucion_rate: () => Promise.reject(new Error("IOL no respondió")) });
+    expect(await buildCaucionOption(ars(1_000_000, 45), failing, "t")).toBeNull();
+  });
+
+  it("sin mínimo informado no inventa uno: valida con IOL y usa lo que diga", async () => {
+    const { min_amount: _, ...rate } = { days: 30, due_date: "2027-01-11T00:00:00", rate: 20.1, min_amount: 0 };
+    const mcp = new GuardedClient({ get_caucion_rate: () => rate });
+    const trace = startTrace("recommend");
+    const option = await buildCaucionOption(ars(50_000, 30), mcp, trace.id);
+    expect(mcp.calls).toContain("validate_caucion");
+    expect(option?.amount.amount).toBe(50_000);
+    expect(getTrace(trace.id)!.steps.some((s) => s.summary.includes("IOL no informó el mínimo"))).toBe(true);
   });
 });

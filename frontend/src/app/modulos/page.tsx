@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_MODE } from "@/lib/api/client";
 import { modulesApi } from "@/lib/api/modules";
-import { MOCK_TODAY } from "@/lib/api/moduleFixtures";
 import type { Portfolio } from "@/lib/modules/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { CollectionsCard } from "@/components/modulos/CollectionsCard";
@@ -11,9 +9,8 @@ import { GuardianCard } from "@/components/modulos/GuardianCard";
 import { InsuranceCard } from "@/components/modulos/InsuranceCard";
 import { Card, ErrorNote, Spinner } from "@/components/ui";
 
-/** Hoy en Buenos Aires, YYYY-MM-DD. En modo mock, la fecha de los datos de prueba. */
-const today = () =>
-  API_MODE === "mock" ? MOCK_TODAY : new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
+/** Hoy en Buenos Aires, YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" });
 
 /**
  * Módulos del Auto inversor (#94): guardián SL/TP, calendario de cobros y seguro con
@@ -57,7 +54,7 @@ export default function ModulosPage() {
         <>
           <GuardianCard positions={stocks} />
           <CollectionsCard positions={portfolio.positions} today={today()} />
-          <InsuranceCard position={stocks.find((p) => p.symbol === "GGAL")} today={today()} />
+          <InsuranceCard positions={stocks} today={today()} />
         </>
       )}
       <Disclaimer />

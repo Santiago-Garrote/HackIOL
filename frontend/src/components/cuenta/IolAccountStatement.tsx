@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
+import { loadHoldingsArs } from "@/lib/holdings";
 import { describeError } from "@/lib/api/errors";
 import type { Balance, Option, Profile, RecommendResponse, StressResponse } from "@/lib/contracts";
 import { PROFILES } from "@/lib/contracts";
@@ -31,7 +32,6 @@ const P = {
 /** Importe con centavos y sin símbolo, como lo muestra IOL: "10.000.000,00". */
 const num2 = (n: number) => n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const COMITENTE = "2560837";
 const DEFAULT_HEADLINE = "Se repite un resultado electoral como el de las PASO 2019";
 
 type Load<T> = { status: "loading" } | { status: "ok"; data: T } | { status: "error"; error: unknown };
@@ -57,6 +57,7 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Load<T> {
 export function IolAccountStatement() {
   const { profile } = useProfile();
   const balance = useLoad(() => api.getBalance(), []);
+  const holdings = useLoad(() => loadHoldingsArs(), []);
   const ars = balance.status === "ok" ? balance.data.ars : null;
   const reco = useLoad<RecommendResponse | null>(
     () => (ars && ars > 0 ? api.recommend({ text: `Tengo ${formatARS(ars)} para 30 días`, profile }) : Promise.resolve(null)),
@@ -79,12 +80,12 @@ export function IolAccountStatement() {
             Estado de cuenta
           </h1>
           <p className="text-xs" style={{ color: P.muted }}>
-            Saldo al {balance.status === "ok" ? formatDate(balance.data.asOf) : "…"} | Cuenta comitente nro: {COMITENTE}
+            Saldo al {balance.status === "ok" ? formatDate(balance.data.asOf) : "…"}
           </p>
         </div>
 
         <div className="mt-4 grid gap-6 md:grid-cols-2">
-          <ArgentinaAccount balance={balance} mep={mep} />
+          <ArgentinaAccount balance={balance} holdings={holdings} mep={mep} />
           <UsAccount />
         </div>
 
@@ -162,7 +163,7 @@ function IolHeader() {
           <div className="mx-auto hidden w-full max-w-sm items-center rounded border px-3 py-1.5 text-xs md:flex" style={{ borderColor: P.line, color: P.muted }}>
             Buscar Cotizaciones, Títulos o Empresas
           </div>
-          <span className="ml-auto hidden text-sm font-semibold sm:inline md:ml-0">¡Hola, ChurroDolar!</span>
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           <span
             className="shrink-0 rounded px-2.5 py-1 text-[11px] font-bold text-white"
             style={{ background: P.purple }}
@@ -170,6 +171,7 @@ function IolHeader() {
           >
             DEMO HACKAIOL
           </span>
+          </div>
         </div>
       </div>
       <nav aria-label="Menú de IOL" style={{ background: P.purple }}>
@@ -198,9 +200,11 @@ function IolHeader() {
 
 type Valuation = "tradicional" | "mep";
 
-function ArgentinaAccount({ balance, mep }: { balance: Load<Balance>; mep: number | null }) {
+function ArgentinaAccount({ balance, holdings, mep }: { balance: Load<Balance>; holdings: Load<number>; mep: number | null }) {
   const [valuation, setValuation] = useState<Valuation>("tradicional");
   const b = balance.status === "ok" ? balance.data : null;
+  // Títulos valuados con el precio de IOL; si la cartera no carga, el total es solo efectivo y se aclara.
+  const titles = holdings.status === "ok" ? holdings.data : 0;
   return (
     <div className="flex flex-col gap-4 rounded p-5" style={{ background: P.lavender }}>
       <div className="flex items-center justify-between gap-3">
@@ -229,17 +233,23 @@ function ArgentinaAccount({ balance, mep }: { balance: Load<Balance>; mep: numbe
           <dt className="row-span-2 self-start font-semibold">Saldo total valorizado</dt>
           {valuation === "mep" && mep ? (
             <>
-              <dd className="tabular text-right font-semibold">{formatUSD(b.usd + b.ars / mep)}</dd>
+              <dd className="tabular text-right font-semibold">{formatUSD(b.usd + (b.ars + titles) / mep)}</dd>
               <dd className="tabular text-right text-xs" style={{ color: P.muted }}>
                 a dólar MEP {formatQuote(mep)}
               </dd>
             </>
           ) : (
             <>
-              <dd className="tabular text-right font-semibold">AR$ {num2(b.ars)}</dd>
+              <dd className="tabular text-right font-semibold">AR$ {num2(b.ars + titles)}</dd>
               <dd className="tabular text-right font-semibold">US$ {num2(b.usd)}</dd>
             </>
           )}
+          <dt className="mt-2 text-xs" style={{ color: P.muted }}>Efectivo en pesos</dt>
+          <dd className="tabular mt-2 text-right text-xs" style={{ color: P.muted }}>AR$ {num2(b.ars)}</dd>
+          <dt className="text-xs" style={{ color: P.muted }}>Títulos (valuados por IOL)</dt>
+          <dd className="tabular text-right text-xs" style={{ color: P.muted }}>
+            {holdings.status === "ok" ? `AR$ ${num2(holdings.data)}` : holdings.status === "loading" ? "…" : "sin datos"}
+          </dd>
         </dl>
       )}
       <div className="mt-auto grid grid-cols-2 gap-3 text-sm">
@@ -464,17 +474,13 @@ function BalanceDetail({ balance }: { balance: Balance }) {
       <thead>
         <tr className="text-left text-xs" style={{ color: P.muted }}>
           <th className="py-2 font-medium">Moneda</th>
-          <th className="py-2 text-right font-medium">Inmediato</th>
-          <th className="py-2 text-right font-medium">24 hs</th>
-          <th className="py-2 text-right font-medium">Total</th>
+          <th className="py-2 text-right font-medium">Disponible para operar</th>
         </tr>
       </thead>
       <tbody className="tabular">
         {rows.map((r) => (
           <tr key={r.m} className="border-t" style={{ borderColor: P.line }}>
             <td className="py-2">{r.m}</td>
-            <td className="py-2 text-right">{r.f(r.v)}</td>
-            <td className="py-2 text-right">{r.f(r.v)}</td>
             <td className="py-2 text-right font-semibold">{r.f(r.v)}</td>
           </tr>
         ))}

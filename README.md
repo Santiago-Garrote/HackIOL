@@ -22,14 +22,18 @@ Requisitos: Node 22 o más nuevo y npm. Con Nix, `nix develop` trae todo.
 
 ### 1. Backend (http://localhost:8000)
 
+El backend usa **solo datos reales**: llama al MCP de IOL (el simulador de la competencia) y busca en internet. No hay modo de datos grabados. Hace falta una cuenta de IOL habilitada en el simulador.
+
 ```sh
 cd backend
 npm ci
 cp env.example .env
+npm run login              # una vez: abre el login de IOL en el navegador (scripts/login.ts)
+npm run smoke              # opcional: comprueba el token con get_balance
 npm run dev
 ```
 
-Arranca en modo `MCP_MODE=fixture`: **no necesita cuenta de IOL**. En vez de llamar al MCP, el backend lee respuestas reales del simulador, grabadas hoy en `backend/fixtures/mcp/`.
+El token se guarda en `backend/.data/iol-token.json`, que git ignora, y se refresca solo. Sin token, el backend lo avisa fuerte al arrancar y las rutas que usan IOL responden 502 con el motivo y cómo arreglarlo; nunca vuelve a datos de prueba.
 
 Probalo (en Windows, desde Git Bash; o directamente desde el frontend):
 
@@ -37,8 +41,6 @@ Probalo (en Windows, desde Git Bash; o directamente desde el frontend):
 curl http://localhost:8000/health
 curl -X POST http://localhost:8000/recommend -H "Content-Type: application/json" -d '{"text":"tengo $1.000.000 para 30 días","profile":"moderado"}'
 ```
-
-Las respuestas grabadas cubren $1.000.000 a 30 días ("Tengo $1.000.000 para 30 días", uno de los ejemplos del frontend). Con otros montos o plazos, en modo fixture puede faltar alguna opción.
 
 ### 2. Frontend (http://localhost:3000)
 
@@ -51,19 +53,7 @@ npm install
 npm run dev
 ```
 
-Con `NEXT_PUBLIC_API_URL` (por ejemplo `http://localhost:8000`) en `frontend/.env.local`, el frontend usa el backend y nunca vuelve a los datos de prueba. Sin esa variable, o con `NEXT_PUBLIC_USE_MOCKS=1`, usa datos de prueba en memoria y no necesita el backend. Reiniciá `npm run dev` después de cambiarla.
-
-### Con el MCP real de IOL (opcional)
-
-Hace falta una cuenta de IOL habilitada en el simulador.
-
-```sh
-cd backend
-npm run login              # una vez: abre el login de IOL en el navegador
-npm run smoke              # comprueba el token con get_balance
-```
-
-Después poné `MCP_MODE=live` en `backend/.env` y corré `npm run dev`. El token se guarda en `backend/.data/iol-token.json`, que git ignora, y se refresca solo.
+El frontend siempre usa el backend real: no hay datos de prueba. Toma su URL de `NEXT_PUBLIC_API_URL` en `frontend/.env.local`; sin esa variable, `npm run dev` usa `http://localhost:8000` y `npm run build` falla. Reiniciá `npm run dev` después de cambiarla.
 
 Todas las variables y scripts están en [`backend/README.md`](backend/README.md), [`backend/env.example`](backend/env.example) y [`frontend/README.md`](frontend/README.md).
 
@@ -94,12 +84,12 @@ podman-compose up -d --build
 
 `podman-compose logs -f` follows the logs; `podman-compose down` stops everything.
 
+The backend always calls the live IOL MCP: run `cd backend && npm run login` on the host first; the token in `backend/.data/` is mounted into the container. Without it, every IOL route answers 502.
+
 The backend reads `.env` via `env_file`; images never contain secrets. Variables read by `compose.yaml` (set them in your shell or in `.env`):
 
 | Variable | Default | Use |
 |----------|---------|-----|
-| `MCP_MODE` | `fixture` | `live` calls the real IOL MCP. Run `cd backend && npm run login` on the host first; the token in `backend/.data/` is mounted into the container. |
-| `NEXT_PUBLIC_API_MODE` | `live` | `mock` makes the frontend use its in-memory mocks. Build time: rebuild after changing it. |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL as seen by the browser. Build time. |
 | `FRONTEND_PORT` / `BACKEND_PORT` | `3000` / `8000` | Host ports. If you change them, also set `CORS_ORIGIN` (frontend origin) and `NEXT_PUBLIC_API_URL`. |
 | `CORS_ORIGIN` | `http://localhost:3000` | Origin the backend allows. |
@@ -170,10 +160,9 @@ Cada paso del cálculo se anota en la traza de la recomendación, que se consult
 - **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, y `validate_order` pide la declaración jurada (DDJJ) antes de dar costos. Por eso MEP y LECAP usan una comisión estimada de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador (MEP tiene dos puntas, LECAP una porque se tiene al vencimiento). La caución se muestra sin comisión porque IOL no la informa, así que su neto puede ser algo menor.
 - **Impuestos.** Los resultados y el ranking son antes de impuestos. El Recomendador estima impuestos solo con IA: no hay alícuotas escritas a mano. Con `ANTHROPIC_API_KEY` (o `CLAUDE_CLI=1` local) busca en internet la normativa vigente de Ganancias para cada tipo de instrumento (`backend/src/recommender/tax-rules-source.ts`), valida cada regla (alícuota entre 0 y 50%, norma y fuente) y guarda la última búsqueda válida en el estado persistente (`tax-rules/latest`), así sirve tras un reinicio y muestra su fecha. Sin IA, si la búsqueda falla y no hay reglas guardadas, o si un tipo de instrumento no vino en la búsqueda, la opción dice «Impuestos sin estimar» con el motivo en riesgos, explicación y traza, sin inventar una alícuota. Bienes Personales no se estima.
 - **Stress test.** `POST /stress` es real y **necesita IA** (`ANTHROPIC_API_KEY`, o `CLAUDE_CLI=1` en local). No hay catálogo fijo de crisis: Claude busca en internet el antecedente histórico más parecido al titular y su ventana de fechas (`backend/src/stress/discover.ts`, con las fuentes en la traza); las crisis encontradas se guardan en el estado persistente y la IA puede reutilizarlas en titulares siguientes. Las fechas que propone se validan y nunca se inventan. Sin IA, o si la búsqueda no encuentra nada, la respuesta es `noPrecedent: true` con el motivo en `noPrecedentReason` y en la traza. Los shocks salen de `get_price_history` en esa ventana, aplicados a la cartera (`get_portfolio`) o a las opciones del Recomendador (`optionIds`, guardadas 24 h). La clase de cada activo sale de IOL (`get_asset_info` o el tipo del portfolio) y, si no alcanza, de internet; no hay listas fijas de tickers. Un activo que no existía en la crisis usa como proxy otro de su clase en la cartera o un comparable sugerido por internet, siempre validado con `get_price_history`, y lo dice en el label. Si no se puede clasificar ni medir, aparece como «sin datos» con impacto 0. El dólar MEP se mide con los pares estructurales bono en pesos / especie `D` (AL30/AL30D, AY24/AY24D, GD30/GD30D). Caución y LECAP muestran 0% nominal porque IOL no tiene historia de tasas; la pérdida medida en dólares queda en la traza.
-- **Ejecución.** `/execute/*` opera contra el MCP de IOL (en `MCP_MODE=fixture` responde con `backend/fixtures/mcp/`): siempre `validate_*` antes de `place_*`/`subscribe_fci`, la validación se guarda en el servidor y vence a los 5 minutos (o lo que diga IOL), `accept_ddjj` solo se llama cuando el usuario tocó «Acepto», y órdenes en dólares de más de USD 1.000 se rechazan. MEP ejecuta la primera pata (compra de AL30 en pesos); la venta de AL30D se hace cuando liquida. Caución y FCI no tienen `get_order_status`: su estado es el que devolvió IOL al enviarlas. Las validaciones y DDJJ pendientes viven en memoria del proceso (duran minutos).
+- **Ejecución.** `/execute/*` opera contra el MCP de IOL: siempre `validate_*` antes de `place_*`/`subscribe_fci`, la validación se guarda en el servidor y vence a los 5 minutos (o lo que diga IOL), `accept_ddjj` solo se llama cuando el usuario tocó «Acepto», y órdenes en dólares de más de USD 1.000 se rechazan. MEP ejecuta la primera pata (compra de AL30 en pesos); la venta de AL30D se hace cuando liquida. Caución y FCI no tienen `get_order_status`: su estado es el que devolvió IOL al enviarlas. Las validaciones y DDJJ pendientes viven en memoria del proceso (duran minutos).
 - **Trazas y estado.** Sin `AZURE_STORAGE_CONNECTION_STRING` quedan en memoria y se pierden al reiniciar el backend; con esa variable se guardan en Azure Blob Storage: las trazas en `TRACE_CONTAINER` y el resto del estado (opciones recomendadas por 24 h, crisis descubiertas, reglas permanentes y el listado de `GET /traces`) en `STATE_CONTAINER` (`backend/src/storage/kv.ts`).
-- **Reglas permanentes.** En modo live se guardan en el backend (`GET /rules`, `PUT /rules`); la primera vez se suben las que hubiera en el `localStorage` del navegador. En modo mock siguen en `localStorage`.
-- **Modo fixture.** Solo cubre los montos y plazos grabados.
+- **Reglas permanentes.** Se guardan en el backend (`GET /rules`, `PUT /rules`); la primera vez se suben las que hubiera en el `localStorage` del navegador.
 - **IA sin API key, solo en tu máquina.** Con `CLAUDE_CLI=1` y sin `ANTHROPIC_API_KEY`, las búsquedas web (antecedente del Stress test, clase de activos) usan tu Claude Code logueado (`claude -p`, solo con la herramienta WebSearch). Es para probar localmente con tu propia sesión; no se activa con `NODE_ENV=production` y no va en el contenedor ni en Azure: ahí se usa una API key.
 
 ## Próximos pasos

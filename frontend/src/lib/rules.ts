@@ -28,12 +28,27 @@ export const CAUCION_MIN_ARS = 100_000;
 /** Por debajo de esto no vale la pena pasar a MEP (comisiones y DDJJ). */
 export const MEP_MIN_ARS = 100_000;
 
-/** Tasa de referencia de la caución a 1 día (simulador, 12/12/2026). IOL confirma el costo real al validar. */
-export const CAUCION_TNA_REF = 0.2;
-const CAUCION_FEE_RATE = 0.0012;
-/** Dólar MEP de referencia (simulador, 12/12/2026). */
-export const MEP_REF = 1642.48;
-const MEP_FEE_RATE = 0.004;
+/**
+ * Datos de IOL con los que la regla estima el resultado. Salen de `GET /reference`; cada uno es
+ * `null` si IOL no lo dio, y entonces la regla no inventa un número.
+ */
+export interface ReferenceRates {
+  /** TNA de la caución colocadora a 1 día, como fracción (0,2 = 20%). */
+  caucionTna: number | null;
+  /** Dólar MEP implícito (AL30 / AL30D). */
+  mep: number | null;
+  /**
+   * Comisión por orden (fracción del monto) que IOL cobró en las últimas órdenes ejecutadas de la
+   * cuenta. `null` si no hay órdenes para medirla: la comisión real la informa IOL al validar.
+   */
+  orderFeeRate: number | null;
+}
+
+/** Sin datos de IOL: la regla dice que no puede estimar en vez de inventar. */
+export const NO_REFERENCE: ReferenceRates = { caucionTna: null, mep: null, orderFeeRate: null };
+
+/** Cómo se cuenta la comisión cuando no la medimos. */
+export const FEE_AT_VALIDATION = "la comisión exacta la informa IOL al validar, antes de confirmar.";
 
 const ars = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 const fmt = (n: number) => ars.format(n);
@@ -66,9 +81,10 @@ export type RuleEvaluation =
       proposal: RuleProposal;
     };
 
-function caucionProposal(amount: number): RuleProposal {
-  const fees = amount * CAUCION_FEE_RATE;
-  const final = amount * (1 + CAUCION_TNA_REF / 365) - fees;
+function caucionProposal(amount: number, tna: number): RuleProposal {
+  // La comisión de la caución no se puede medir de antemano (no hay tool que la dé): el resultado
+  // va bruto y IOL informa el costo al validar.
+  const final = amount * (1 + tna / 365);
   return {
     id: "rule-caucion",
     kind: "caucion",
@@ -78,23 +94,27 @@ function caucionProposal(amount: number): RuleProposal {
     termDays: 1,
     finalAmount: { currency: "ARS", amount: final },
     netResult: { currency: "ARS", amount: final - amount },
-    tna: CAUCION_TNA_REF,
-    fees: { currency: "ARS", amount: fees },
+    tna,
+    fees: { currency: "ARS", amount: 0 },
     riskLevel: "bajo",
     risks: ["La tasa puede bajar en cada renovación.", "La plata queda colocada hasta mañana."],
-    explanation: "Prestás los pesos que no usás por un día, con garantía del mercado. Mañana vuelven a estar disponibles.",
+    explanation: `Prestás los pesos que no usás por un día, con garantía del mercado. Mañana vuelven a estar disponibles. El resultado es antes de comisiones: ${FEE_AT_VALIDATION}`,
     order: { type: "caucion", currency: "ARS", amount, termDays: 1 },
   };
 }
 
-function mepProposal(amount: number): RuleProposal {
-  const fees = amount * MEP_FEE_RATE;
-  const usd = (amount - fees) / MEP_REF;
+function mepProposal(amount: number, mep: number, feeRate: number | null): RuleProposal {
+  const fees = feeRate != null && feeRate > 0 ? amount * feeRate : 0;
+  const usd = (amount - fees) / mep;
+  const feeNote =
+    feeRate != null && feeRate > 0
+      ? `Descontamos ${(feeRate * 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}% de comisión, lo que IOL te cobró en tus últimas órdenes.`
+      : `El monto es antes de comisiones: ${FEE_AT_VALIDATION}`;
   return {
     id: "rule-mep",
     kind: "mep",
-    instrument: "AL30 → AL30D",
-    title: `Pasar ${fmt(amount)} a dólar MEP`,
+    instrument: "AL30 (paso 1 del MEP)",
+    title: `Comprar AL30 por ${fmt(amount)} (paso 1 del MEP)`,
     amount: { currency: "ARS", amount },
     termDays: 1,
     finalAmount: { currency: "USD", amount: usd },
@@ -102,13 +122,17 @@ function mepProposal(amount: number): RuleProposal {
     fees: { currency: "ARS", amount: fees },
     riskLevel: "medio",
     risks: ["Si el dólar baja, perdés contra quedarte en pesos.", "Hay que firmar una declaración jurada."],
-    explanation: "Comprás bonos AL30 en pesos y los vendés en dólares.",
+    explanation: `Esta orden solo compra bonos AL30 en pesos (paso 1). Los dólares llegan cuando, después del plazo mínimo, vendés esos bonos como AL30D (paso 2, una orden aparte). El monto en dólares es una estimación con el MEP de hoy. ${feeNote}`,
     order: { type: "order", symbol: "AL30", market: "BCBA", side: "buy", amount, settlementTerm: "t1" },
   };
 }
 
 /** ¿Se activa la regla con este saldo? Si se activa, qué propone. */
-export function evaluateRule(rule: StandingRule, balance: Pick<Balance, "ars">): RuleEvaluation {
+export function evaluateRule(
+  rule: StandingRule,
+  balance: Pick<Balance, "ars">,
+  ref: ReferenceRates,
+): RuleEvaluation {
   const info = RULE_TEMPLATES[rule.template];
   const steps = [`Tenés ${fmt(balance.ars)} en pesos disponibles.`, `Tu regla deja siempre ${fmt(rule.keepArs)} sin tocar.`];
 
@@ -126,8 +150,16 @@ export function evaluateRule(rule: StandingRule, balance: Pick<Balance, "ars">):
     return { fired: false, ruleId: rule.id, reason, steps: [...steps, reason, "No se activa."] };
   }
 
-  const proposal = rule.template === "caucion_ociosa" ? caucionProposal(idle) : mepProposal(idle);
-  const what = rule.template === "caucion_ociosa" ? "colocarlos en caución a 1 día" : "pasarlos a dólar MEP";
+  const rate = rule.template === "caucion_ociosa" ? ref.caucionTna : ref.mep;
+  if (rate == null || !(rate > 0)) {
+    const reason =
+      rule.template === "caucion_ociosa"
+        ? "IOL no informó la tasa de caución a 1 día: no podemos estimar la propuesta."
+        : "IOL no informó el dólar MEP (AL30/AL30D): no podemos estimar la propuesta.";
+    return { fired: false, ruleId: rule.id, reason, steps: [...steps, `Sobran ${fmt(idle)}.`, reason, "No se activa."] };
+  }
+  const proposal = rule.template === "caucion_ociosa" ? caucionProposal(idle, rate) : mepProposal(idle, rate, ref.orderFeeRate);
+  const what = rule.template === "caucion_ociosa" ? "colocarlos en caución a 1 día" : "comprar AL30, el primer paso para pasarlos a dólar MEP";
   return {
     fired: true,
     ruleId: rule.id,
@@ -146,7 +178,7 @@ export function ruleLabel(rule: StandingRule): string {
   return `${RULE_TEMPLATES[rule.template].title} (dejar ${fmt(rule.keepArs)} disponible)`;
 }
 
-// ---------- Persistencia: backend en modo live, localStorage en modo mock ----------
+// ---------- Persistencia: el backend guarda las reglas; acá solo se validan ----------
 
 export const RULES_STORAGE_KEY = "blindame:reglas";
 

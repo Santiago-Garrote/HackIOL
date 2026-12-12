@@ -10,8 +10,8 @@ function option(kind, order = { type: "order", symbol: "GGAL", market: "BCBA", s
   return { kind, order };
 }
 
-test("conservador: caución, LECAP, bonos en dólares y MEP pasan", () => {
-  for (const kind of ["caucion", "lecap", "bono_usd", "mep"]) {
+test("conservador: caución, LECAP y MEP pasan", () => {
+  for (const kind of ["caucion", "lecap", "mep"]) {
     assert.deepEqual(checkPolicy("conservador", option(kind)), { allowed: true }, kind);
   }
 });
@@ -25,6 +25,8 @@ test("'compralo en GGAL' con perfil conservador queda bloqueado con explicación
 
 test("moderado suma bonos en pesos, pero no acciones ni CEDEARs", () => {
   assert.equal(checkPolicy("conservador", option("bono_ars")).allowed, false);
+  assert.equal(checkPolicy("conservador", option("bono_usd")).allowed, false);
+  assert.equal(checkPolicy("moderado", option("bono_usd")).allowed, true);
   assert.equal(checkPolicy("moderado", option("bono_ars")).allowed, true);
   assert.equal(checkPolicy("moderado", option("accion")).allowed, false);
   assert.equal(checkPolicy("moderado", option("cedear")).allowed, false);

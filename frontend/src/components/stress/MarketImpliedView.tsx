@@ -58,16 +58,24 @@ function MarketViewBody({ view }: { view: MarketView }) {
         </div>
       </div>
 
-      <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-ink">
-        {view.readout.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-
-      <p className="text-xs text-muted">
-        Fuente: IOL · <code>{options.source}</code> ({options.underlying}) y <code>{curve.source}</code> ({curve.label}). Es lo
-        que descuentan los precios, no una predicción.
-      </p>
+      {/* La primera lectura a la vista; el resto y la fuente, plegados. */}
+      {view.readout[0] && <p className="text-sm text-ink">{view.readout[0]}</p>}
+      <details className="text-sm">
+        <summary className="cursor-pointer select-none font-semibold text-primary hover:text-primary-dark">Ver más</summary>
+        <div className="mt-2 flex flex-col gap-1.5">
+          {view.readout.length > 1 && (
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-ink">
+              {view.readout.slice(1).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted">
+            Fuente: IOL · <code>{options.source}</code> ({options.underlying}) y <code>{curve.source}</code> ({curve.label}). Es lo
+            que descuentan los precios, no una predicción.
+          </p>
+        </div>
+      </details>
     </>
   );
 }

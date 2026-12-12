@@ -20,8 +20,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
-COPY fixtures ./fixtures
-# The OAuth token file (MCP_MODE=live) lives in /app/.data; compose mounts it.
+# The backend always talks to the live IOL MCP. Locally its OAuth token file lives in
+# /app/.data (compose mounts backend/.data); on Azure it comes from blob storage.
 RUN mkdir -p .data && chown node:node .data
 USER node
 EXPOSE 8000

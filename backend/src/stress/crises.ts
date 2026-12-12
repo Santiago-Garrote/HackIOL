@@ -1,3 +1,4 @@
+import type { ScenarioTone } from "../contracts.js";
 import { kv, persistInBackground, type KvStore } from "../storage/kv.js";
 
 /**
@@ -17,6 +18,8 @@ export interface Crisis {
   summary: string;
   /** Palabras clave que propuso la IA al encontrarla. */
   tags: string[];
+  /** Cómo le fue al mercado argentino: no todas son catástrofes (rally, baja de tasas, acuerdo de deuda). */
+  tone?: ScenarioTone;
 }
 
 const discovered = new Map<string, Crisis>();

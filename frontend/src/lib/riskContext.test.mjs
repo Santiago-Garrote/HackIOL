@@ -11,7 +11,7 @@ import {
   stressToRiskContext,
 } from "./riskContext.ts";
 
-/** El stress test del mock (PASO 2019 sobre la cartera de prueba). */
+/** Un stress test de ejemplo (PASO 2019 sobre una cartera chica). */
 const stress = {
   headline: "Sorpresa en las PASO",
   analog: { id: "paso-2019", name: "PASO 2019", date: "2019-08-12", reason: "…" },
@@ -67,4 +67,29 @@ test("un contexto mal formado en la URL se ignora", () => {
     parseRiskContextParam(JSON.stringify({ analogId: "x", analogName: "X", noPrecedent: false, shocks: { mep: "mucho", accion: -0.3 } })),
     { analogId: "x", analogName: "X", noPrecedent: false, shocks: { accion: -0.3 } },
   );
+});
+
+test("los activos sin datos no cuentan como un shock de 0 %", () => {
+  const withNoData = {
+    ...stress,
+    impacts: [
+      ...stress.impacts,
+      { label: "Pampa Energía", symbol: "PAMP", assetClass: "Energía", shockPct: 0, impact: { currency: "ARS", amount: 0 }, noData: true },
+      { label: "LECAP S29E7", symbol: "S29E7", assetClass: "LECAP", shockPct: 0, impact: { currency: "ARS", amount: 0 }, noData: true },
+    ],
+  };
+  assert.deepEqual(stressToRiskContext(withNoData), stressToRiskContext(stress));
+});
+
+test("si ningún activo tiene datos, el contexto va sin shocks y sin reordenar", () => {
+  const allNoData = {
+    ...stress,
+    impacts: stress.impacts.map((i) => ({ ...i, shockPct: 0, impact: { currency: "ARS", amount: 0 }, noData: true })),
+  };
+  assert.deepEqual(stressToRiskContext(allNoData), {
+    analogId: "paso-2019",
+    analogName: "PASO 2019",
+    noPrecedent: true,
+    shocks: {},
+  });
 });

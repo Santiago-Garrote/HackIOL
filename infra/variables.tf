@@ -16,11 +16,6 @@ variable "image_tag" {
   default     = ""
 }
 
-variable "mcp_mode" {
-  type    = string
-  default = "live"
-}
-
 variable "iol_username" {
   type      = string
   sensitive = true

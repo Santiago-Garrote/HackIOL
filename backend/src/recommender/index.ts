@@ -11,7 +11,8 @@ import { buildBondArsOption } from "./options/bond-ars.js";
 import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
 import { buildCclOption } from "./options/ccl.js";
-import { FIXED_FEE_RATE, feePercent, loadFeeRate, type FeeRate } from "./options/fee-rate.js";
+import { UNKNOWN_FEE_RATE, feePercent, loadFeeRate, type FeeRate } from "./options/fee-rate.js";
+import { FEE_UNKNOWN_TEXT, hasUnknownFee } from "./options/fees.js";
 import { buildFciOption } from "./options/fci.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
@@ -19,9 +20,10 @@ import { parseIntent, type Intent } from "./parse.js";
 import { comparableNetArs } from "./ranker.js";
 import { rankWithRiskContext } from "./risk-context.js";
 import { rememberOptions } from "./store.js";
+import { MarketDiscovery } from "./market-discovery.js";
 import { tracedMcp } from "./traced-mcp.js";
 
-type Builder = (intent: Intent, mcp: McpClient, traceId: string, fee: FeeRate) => Promise<Option | null>;
+type Builder = (intent: Intent, mcp: McpClient, traceId: string, fee: FeeRate, discovery: MarketDiscovery) => Promise<Option | null>;
 
 /** `discardPrefix`: cómo empiezan los pasos `alternatives` con los que cada builder explica un descarte. */
 const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> = [
@@ -33,6 +35,15 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "bono en dólares", discardPrefix: "Bono en dólares descartado: ", build: buildBondUsdOption },
   { name: "dólar CCL", discardPrefix: "CCL descartada: ", build: buildCclOption },
 ];
+
+/**
+ * Los ids de los builders son legibles pero fijos ("opt-caucion"); el store los guarda por id, así que
+ * dos recomendaciones se pisarían y stress/ejecutar podría usar una opción que el usuario no vio.
+ * Se les agrega el id de la traza de esta recomendación.
+ */
+export function uniqueOptionId(id: string, traceId: string): string {
+  return `${id}-${traceId.replace(/^trace[-_]?/, "")}`;
+}
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
@@ -50,7 +61,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 export interface RecommendDeps {
   /** De dónde salen las reglas de impuestos (default: internet, o la última búsqueda guardada; si no, sin estimar). */
   loadTaxRules?: () => Promise<LoadedTaxRules>;
-  /** Comisión por punta (default: la que IOL cobró en las últimas órdenes de la cuenta, o 0,5% fijo). */
+  /** Comisión por punta (default: la que IOL cobró en las últimas órdenes de la cuenta; sin muestra, sin informar). */
   loadFeeRate?: (mcp: McpClient) => Promise<FeeRate>;
 }
 
@@ -65,19 +76,22 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
   const asOf = now();
   addStep(traceId, "trigger", `"${req.text}" · perfil ${req.profile}`, { text: req.text, profile: req.profile, intent });
 
-  // La comisión sale de las órdenes ya ejecutadas de la cuenta (cache 1 h); sin muestra, 0,5% fijo.
-  const fee = await (deps.loadFeeRate ?? loadFeeRate)(tracedMcp(rawMcp, traceId)).catch(() => FIXED_FEE_RATE);
+  // La comisión sale de lo que informe IOL al validar cada orden o, si no, de las órdenes ya ejecutadas
+  // de la cuenta (cache 1 h). Sin ninguna de las dos queda sin informar: no se inventa una tasa.
+  const fee = await (deps.loadFeeRate ?? loadFeeRate)(tracedMcp(rawMcp, traceId)).catch(() => UNKNOWN_FEE_RATE);
   traceFeeRate(traceId, fee);
   const mcp = tracedMcp(rawMcp, traceId, fee);
+  // Curvas y par de dólar se descubren una vez por recomendación y las comparten todas las opciones.
+  const discovery = new MarketDiscovery(mcp, traceId);
   // Las reglas de impuestos se buscan en paralelo con IOL; si algo falla, los impuestos quedan sin estimar.
   const taxRulesP = (deps.loadTaxRules ?? (() => loadTaxRules()))().catch(() => null);
   const [mepRate, ...built] = await Promise.all([
-    getMepRate(mcp).catch((err: unknown) => {
+    getMepRate(mcp, discovery).catch((err: unknown) => {
       addStep(traceId, "alternatives", "MEP descartada: IOL no dio el dólar MEP", { error: errorText(err) });
       return null;
     }),
     ...BUILDERS.map(({ name, build }) =>
-      build(intent, mcp, traceId, fee).catch((err: unknown) => {
+      build(intent, mcp, traceId, fee, discovery).then((o) => (o ? { ...o, id: uniqueOptionId(o.id, traceId) } : o)).catch((err: unknown) => {
         addStep(traceId, "alternatives", `Opción ${name} descartada: falló al consultar IOL`, { error: errorText(err) });
         return null;
       }),
@@ -108,7 +122,7 @@ function traceFeeRate(traceId: string, fee: FeeRate): void {
   const summary =
     fee.source === "iol"
       ? `Comisión por punta: ${feePercent(fee)}, calculada con ${fee.sample} ${fee.sample === 1 ? "orden real" : "órdenes reales"} de la cuenta (get_order_status)`
-      : `Comisión por punta: ${feePercent(fee)}, estimación fija (no hay órdenes ejecutadas de la cuenta para calcularla)`;
+      : `Comisión por punta sin medir: no hay órdenes ejecutadas de la cuenta para calcularla. Se usa la que informe IOL al validar cada orden; si no la informa, queda "${FEE_UNKNOWN_TEXT}" y no se resta`;
   addStep(traceId, "data", summary, { feeRate: fee });
 }
 
@@ -185,6 +199,9 @@ function traceDecision(traceId: string, ranked: Option[], req: RecommendRequest,
     taxes: ranked.some((o) => o.risks.some((r) => r.startsWith("Impuestos sin estimar")))
       ? "Hay opciones con impuestos sin estimar: se comparan todas en bruto (antes de impuestos), así ninguna gana por no tener el impuesto restado."
       : "Se comparan todas antes de impuestos; el impuesto estimado de cada una está en su explicación.",
+    fees: ranked.some((o) => hasUnknownFee(o.risks))
+      ? `Hay opciones con la comisión sin informar (${ranked.filter((o) => hasUnknownFee(o.risks)).map((o) => o.instrument).join(", ")}): IOL la informa al validar. No se resta ni se inventa una tasa, así que esas opciones se comparan antes de esa comisión.`
+      : "Todas las comisiones salen de IOL (informadas al validar o medidas en las órdenes de la cuenta).",
     ranking: ranked.map((o) => o.id),
   });
 }

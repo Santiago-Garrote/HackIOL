@@ -20,6 +20,9 @@ export class McpClientError extends Error {
   }
 }
 
+/** Sin token no hay datos (no hay fallback): el error dice cómo conseguirlo. */
+export const LOGIN_HINT = 'Sin token de IOL no hay datos: conectá tu cuenta de IOL con el botón "Conectar IOL" de arriba (o corré `npm run login` en backend/).';
+
 const RETRIES = 2;
 const BACKOFF_MS = [300, 1000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -93,7 +96,7 @@ export class LiveMcpClient implements McpClient {
       } catch (err) {
         if (isAuthError(err)) {
           await this.reset();
-          throw new McpClientError('auth', name, (err as Error).message, { cause: err });
+          throw new McpClientError('auth', name, `${(err as Error).message} ${LOGIN_HINT}`, { cause: err });
         }
         if (isProtocolError(err)) {
           throw new McpClientError('tool', name, (err as Error).message, { cause: err });
@@ -108,6 +111,11 @@ export class LiveMcpClient implements McpClient {
       if (result.isError) throw new McpClientError('tool', name, toolErrorMessage(result));
       return parseResult(result) as T;
     }
+  }
+
+  /** Abre la conexión ya (OAuth + MCP), sin llamar a ninguna tool. Tira el error tal cual. */
+  async connectNow(): Promise<void> {
+    await this.getClient();
   }
 
   async close(): Promise<void> {

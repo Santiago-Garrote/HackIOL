@@ -11,11 +11,10 @@ services:
         required: false
     environment:
       PORT: "8000"
-      MCP_MODE: ${MCP_MODE:-fixture}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
-      MOCK_ACCESS_MODE: ${MOCK_ACCESS_MODE:-}
-    # MCP_MODE=live: run `npm run login` on the host once; the token in
-    # backend/.data/ is shared with the container (keep-id keeps file ownership).
+    # The backend only uses the live IOL MCP: run `npm run login` in backend/ on the host
+    # once; the token in backend/.data/ is shared with the container (keep-id keeps file
+    # ownership). Without it every IOL route answers 502.
     userns_mode: keep-id
     volumes:
       - ./backend/.data:/app/.data:z
@@ -32,9 +31,10 @@ services:
       context: ./frontend
       dockerfile: Containerfile
       args:
-        NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
         # Called from the browser, so it is the host-published backend port.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        # Local build: allow a localhost backend URL (the Containerfile refuses it otherwise).
+        ALLOW_LOCAL_API: "1"
     # No env_file: the frontend needs no secrets, and NEXT_PUBLIC_* are build args.
     # Inside the compose network the backend is http://backend:8000.
     depends_on:

@@ -41,6 +41,12 @@ resource "azurerm_storage_container" "token" {
   container_access_type = "private"
 }
 
+resource "azurerm_storage_container" "state" {
+  name                  = "state"
+  storage_account_id    = azurerm_storage_account.app.id
+  container_access_type = "private"
+}
+
 resource "azurerm_container_registry" "acr" {
   name                = "${var.name}${random_string.sa.result}"
   resource_group_name = azurerm_resource_group.rg.name
@@ -111,11 +117,16 @@ resource "azurerm_container_app" "backend" {
         value = "8000"
       }
       env {
-        name  = "MCP_MODE"
-        value = var.mcp_mode
+        name  = "CORS_ORIGIN"
+        value = local.frontend_url
+      }
+      # Botón "Conectar IOL": callback OAuth en <backend>/mcp/callback y vuelta al front.
+      env {
+        name  = "PUBLIC_BACKEND_URL"
+        value = local.backend_url
       }
       env {
-        name  = "CORS_ORIGIN"
+        name  = "FRONTEND_URL"
         value = local.frontend_url
       }
       env {
@@ -129,6 +140,10 @@ resource "azurerm_container_app" "backend" {
       env {
         name  = "TRACE_CONTAINER"
         value = azurerm_storage_container.traces.name
+      }
+      env {
+        name  = "STATE_CONTAINER"
+        value = azurerm_storage_container.state.name
       }
       env {
         name        = "AZURE_STORAGE_CONNECTION_STRING"

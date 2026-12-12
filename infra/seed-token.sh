@@ -4,8 +4,9 @@
 # so the deployed backend can call the MCP. Needs `az login`. Run: nix develop -c infra/seed-token.sh
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
-rg="${RESOURCE_GROUP:-hackiol-rg}"
-account=$(az storage account list -g "$rg" --query "[?starts_with(name,'hackiol') && !contains(name,'tfstate')].name | [0]" -o tsv)
+NAME="${NAME:-hackiol}"   # Terraform `name` prefix
+rg="${RESOURCE_GROUP:-$NAME-rg}"
+account=$(az storage account list -g "$rg" --query "[?starts_with(name,'$NAME') && !contains(name,'tfstate')].name | [0]" -o tsv)
 [ -n "$account" ] || { echo "no app storage account in $rg" >&2; exit 1; }
 conn=$(az storage account show-connection-string -g "$rg" -n "$account" --query connectionString -o tsv)
 

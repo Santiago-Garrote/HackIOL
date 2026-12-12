@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { ExecuteValidateResponse, Option } from "../src/contracts.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import type { McpClient } from "../src/mcp/types.js";
 
 /** McpClient falso: registra cada llamada y responde con lo que diga `handlers`. */
@@ -232,21 +231,5 @@ describe("/execute contra el MCP", () => {
     const st = await (await app.request(`/execute/status/${done.orderId}`)).json();
     expect(st.state).toBe("filled");
     expect(mcp.names()).not.toContain("get_order_status");
-  });
-});
-
-describe("/execute en modo fixture (sin mocks)", () => {
-  it("LECAP de la demo: DDJJ → aceptar → validar → confirmar → estado", async () => {
-    const { app, post } = setup(new FixtureMcpClient());
-    const v1 = await (await post("/execute/validate", { option: lecap, profile: "moderado" })).json();
-    expect(v1.status).toBe("requires_ddjj");
-    const { ddjjAcceptToken } = await (
-      await post("/execute/ddjj", { requestToken: v1.ddjj.requestToken, traceId: v1.traceId, accepted: true })
-    ).json();
-    const v2 = await (await post("/execute/validate", { option: lecap, profile: "moderado", ddjjAcceptToken })).json();
-    expect(v2.status).toBe("ok");
-    const done = await (await post("/execute/confirm", { validationId: v2.validationId, traceId: v2.traceId })).json();
-    const st = await (await app.request(`/execute/status/${done.orderId}`)).json();
-    expect(st.state).toBe("filled");
   });
 });

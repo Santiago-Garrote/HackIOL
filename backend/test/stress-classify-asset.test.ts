@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
 import type { McpClient } from "../src/mcp/types.js";
 import { applyShocks, portfolioTargets } from "../src/stress/apply.js";
 import { classFromIolInfo, clearAssetClassCache, resolveAssetClass } from "../src/stress/classify-asset.js";
 import { computeShock } from "../src/stress/shocks.js";
-import { PASO_2019 as paso, withAssetInfo } from "./stress-fakes.js";
+import { PASO_2019 as paso, withAssetInfo, fakeIolMcp } from "./stress-fakes.js";
 
 /** `fetch` falso de la Messages API: devuelve `text` con una cita, y cuenta las llamadas. */
 function fakeFetch(text: string) {
@@ -63,7 +62,7 @@ describe("resolveAssetClass: IOL → internet → sin datos", () => {
   });
 
   it("sin get_asset_info y sin IA: solo lo que dice el type del portfolio", async () => {
-    const mcp = new FixtureMcpClient();
+    const mcp = fakeIolMcp();
     expect(await resolveAssetClass(mcp, "GGAL", "ACCIONES", { apiKey: "" })).toMatchObject({ assetClass: "accion", source: "iol" });
     expect(await resolveAssetClass(mcp, "S29E7", "Letras", { apiKey: "" })).toMatchObject({ assetClass: "pesos", source: "iol" });
     expect(await resolveAssetClass(mcp, "AL30", "TIT. PUBLICOS", { apiKey: "" })).toBeNull();
@@ -82,7 +81,7 @@ describe("applyShocks deja en el resultado de dónde salió cada clase", () => {
 
 describe("proxy buscado en internet", () => {
   it("si ningún activo de la cartera sirve, prueba los tickers sugeridos con get_price_history", async () => {
-    const fixtures = new FixtureMcpClient();
+    const fixtures = fakeIolMcp();
     // Sin historia para XYZ ni para su par de la cartera (GGAL); BMA sí la tiene.
     const mcp: McpClient = {
       async callTool<T>(name: string, args: Record<string, unknown> = {}) {

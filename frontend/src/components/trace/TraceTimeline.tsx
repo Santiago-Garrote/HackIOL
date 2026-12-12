@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { api, API_MODE } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import type { Trace } from "@/lib/contracts";
 import { ErrorNote, Spinner } from "@/components/ui";
 import { StepDetail } from "./StepDetail";
@@ -64,12 +64,6 @@ export function TraceTimeline({
       {error != null && !trace && (
         <div role="alert" className="flex flex-col gap-2">
           <ErrorNote error={error} />
-          {API_MODE === "mock" && (
-            <p className="text-sm text-muted">
-              Con datos de prueba, el paso a paso vive solo en esta pestaña: si recargaste la página, se borró. Volvé a pedir la
-              recomendación o el stress test.
-            </p>
-          )}
         </div>
       )}
       {!trace && error == null && <Spinner label="Cargando el paso a paso…" />}

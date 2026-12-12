@@ -1,19 +1,26 @@
 import { Hono } from "hono";
 import { HttpError } from "../http-error.js";
+import { MarketDiscovery } from "../recommender/market-discovery.js";
 import type { RouteDeps } from "./deps.js";
 
 /**
  * Visión implícita del mercado (#91): qué está descontando el mercado hoy, para mostrar al lado
  * del escenario histórico del Stress test. Dos lecturas, las dos de tools del MCP de IOL:
  *
- * - Volatilidad implícita de las opciones de GGAL (`get_options_chain`) → movimiento esperado a 30 días.
- * - Pendiente de la curva de tasa fija en pesos (`get_yield_curve`, `ars-fija-soberana`).
+ * - Volatilidad implícita de las opciones de la acción más grande de la cartera que tenga opciones
+ *   (`get_portfolio` + `get_options_chain`). Si ninguna tiene, la acción con opciones más operada hoy
+ *   entre `OPTION_UNDERLYING_CANDIDATES` (el MCP no lista qué acciones tienen opciones), validada con
+ *   `get_asset_quote` (volumen) y `get_options_chain` (IV válida) → movimiento esperado a 30 días.
+ * - Pendiente de la curva de tasa fija en pesos soberana que lista IOL (`get_yield_curves` → `get_yield_curve`).
  *
  * La forma de la respuesta es `MarketView` de `frontend/src/lib/modules/market-view.ts`.
  */
 
-export const MARKET_VIEW_UNDERLYING = "GGAL";
-export const MARKET_VIEW_CURVE = "ars-fija-soberana";
+/**
+ * Acciones de BCBA con opciones listadas. Solo se usan si ninguna acción de la cartera tiene opciones:
+ * se ordenan por volumen de hoy (`get_asset_quote`) y gana la primera cuya cadena tenga IV válida.
+ */
+export const OPTION_UNDERLYING_CANDIDATES = ["GGAL", "YPFD", "PAMP", "BMA", "ALUA", "COME", "TXAR", "CEPU", "SUPV", "TGSU2", "BYMA", "METR", "CRES", "EDN", "TECO2", "LOMA"];
 
 /** Vencimientos con menos días que esto tienen IV muy ruidosa (pocos días, poco tiempo de valor): se saltean si hay otro. */
 export const MIN_DAYS_TO_EXPIRY = 14;
@@ -64,6 +71,8 @@ export interface MarketView {
     impliedVolPct: number;
     impliedMove30dPct: number;
     source: "get_options_chain";
+    /** Por qué este subyacente: de la cartera o el más operado de los candidatos. */
+    underlyingReason?: string;
   };
   curve: {
     curveId: string;
@@ -126,7 +135,12 @@ export function curveSummary(curve: IolYieldCurve) {
   return { points, shortRatePct, longRatePct, slope };
 }
 
-export function buildMarketView(chain: IolOptionsChain, curve: IolYieldCurve, now = new Date()): MarketView {
+export function buildMarketView(
+  chain: IolOptionsChain,
+  curve: IolYieldCurve & { curve_id: string; label: string },
+  now = new Date(),
+): MarketView {
+  if (!chain.underlying) throw new HttpError(502, "get_options_chain no dijo de qué acción son las opciones");
   const o = atmImpliedVol(chain, now);
   const c = curveSummary(curve);
   const impliedVolPct = round(o.iv * 100);
@@ -142,7 +156,7 @@ export function buildMarketView(chain: IolOptionsChain, curve: IolYieldCurve, no
         : "el mercado no espera grandes cambios de tasa entre lo corto y lo largo.";
 
   const readout = [
-    `Las opciones de ${chain.underlying || MARKET_VIEW_UNDERLYING} descuentan una volatilidad de ${pct(impliedVolPct)} anual: el mercado espera que la acción se mueva ±${pct(impliedMove30dPct)} en los próximos 30 días (un desvío, unas 2 de cada 3 veces).`,
+    `Las opciones de ${chain.underlying} descuentan una volatilidad de ${pct(impliedVolPct)} anual: el mercado espera que la acción se mueva ±${pct(impliedMove30dPct)} en los próximos 30 días (un desvío, unas 2 de cada 3 veces).`,
     `La curva de tasa fija en pesos tiene pendiente ${c.slope}: ${pct(first.tirPct)} de TIR a ${first.days} días y ${pct(last.tirPct)} a ${last.days} días; ${curveText}`,
     `Comparalo con el escenario histórico: si la caída de esa crisis es mucho mayor que ±${pct(impliedMove30dPct)}, es un evento de cola que hoy el mercado no está descontando.`,
   ];
@@ -150,7 +164,7 @@ export function buildMarketView(chain: IolOptionsChain, curve: IolYieldCurve, no
   return {
     asOf: now.toISOString(),
     options: {
-      underlying: chain.underlying || MARKET_VIEW_UNDERLYING,
+      underlying: chain.underlying,
       spot: o.spot,
       atmStrike: o.atmStrike,
       expiration: o.expiration.slice(0, 10),
@@ -160,8 +174,8 @@ export function buildMarketView(chain: IolOptionsChain, curve: IolYieldCurve, no
       source: "get_options_chain",
     },
     curve: {
-      curveId: curve.curve_id ?? MARKET_VIEW_CURVE,
-      label: curve.label ?? "Pesos · tasa fija · soberana",
+      curveId: curve.curve_id,
+      label: curve.label,
       ...c,
       source: "get_yield_curve",
     },
@@ -169,22 +183,93 @@ export function buildMarketView(chain: IolOptionsChain, curve: IolYieldCurve, no
   };
 }
 
-async function mcp<T>(deps: RouteDeps, tool: string, args: Record<string, unknown>): Promise<T> {
+interface PortfolioPosition {
+  quantity: number;
+  lot_price?: number;
+  unit_price: number;
+  asset: { symbol: string; type: string; units_per_lot?: number };
+}
+
+/**
+ * Elige el subyacente: acciones de la cartera (`get_portfolio`) de mayor a menor valor, la primera
+ * cuya cadena (`get_options_chain`) tenga IV válida. Si ninguna sirve, la más operada hoy de
+ * `OPTION_UNDERLYING_CANDIDATES` con IV válida, y lo dice.
+ */
+async function pickUnderlying(deps: RouteDeps, now: Date): Promise<{ chain: IolOptionsChain; reason: string }> {
+  let stocks: Array<{ symbol: string; value: number }> = [];
   try {
-    return await deps.mcp.callTool<T>(tool, args);
-  } catch (err) {
-    throw new HttpError(502, err instanceof Error ? err.message : String(err));
+    const p = await deps.mcp.callTool<{ positions?: PortfolioPosition[] }>("get_portfolio");
+    stocks = (p?.positions ?? [])
+      .filter((x) => /ACCION/i.test(x.asset.type) && x.asset.symbol)
+      .map((x) => ({
+        symbol: x.asset.symbol,
+        // unit_price es por unidad según IOL: no hace falta suponer las unidades por lote.
+        value: x.quantity * x.unit_price,
+      }))
+      .sort((a, b) => b.value - a.value);
+  } catch {
+    stocks = [];
   }
+  const tried: string[] = [];
+  for (const s of stocks) {
+    try {
+      const chain = await deps.mcp.callTool<IolOptionsChain>("get_options_chain", { symbol: s.symbol });
+      atmImpliedVol(chain, now);
+      const skipped = tried.length ? ` (${tried.join(", ")} no tienen opciones con volatilidad implícita válida)` : "";
+      return { chain: { ...chain, underlying: chain.underlying || s.symbol }, reason: `${s.symbol}: la acción más grande de tu cartera con opciones${skipped}` };
+    } catch {
+      tried.push(s.symbol);
+    }
+  }
+  const why = stocks.length
+    ? `ninguna acción de tu cartera (${tried.join(", ")}) tiene opciones con volatilidad implícita válida`
+    : "tu cartera no tiene acciones";
+  const discovery = new MarketDiscovery(deps.mcp);
+  const candidates = OPTION_UNDERLYING_CANDIDATES.filter((s) => !tried.includes(s));
+  const volumes = await Promise.all(
+    candidates.map((symbol) =>
+      discovery
+        .quote(symbol)
+        .then((q) => ({ symbol, volume: q.volume }))
+        .catch(() => ({ symbol, volume: 0 })),
+    ),
+  );
+  const ranked = volumes.filter((v) => v.volume > 0).sort((a, b) => b.volume - a.volume);
+  for (const [i, c] of ranked.entries()) {
+    try {
+      const chain = await deps.mcp.callTool<IolOptionsChain>("get_options_chain", { symbol: c.symbol });
+      atmImpliedVol(chain, now);
+      const rank = i === 0 ? "la acción con opciones más operada hoy" : `la más operada hoy con IV válida (puesto ${i + 1} por volumen)`;
+      return {
+        chain: { ...chain, underlying: chain.underlying || c.symbol },
+        reason: `${c.symbol} como referencia, ${rank} (${c.volume.toLocaleString("es-AR")} nominales): ${why}`,
+      };
+    } catch {
+      continue;
+    }
+  }
+  throw new HttpError(
+    502,
+    `IOL no dio opciones con volatilidad implícita válida: ${why}, y ninguna de las acciones con opciones operadas hoy (${ranked.map((r) => r.symbol).join(", ") || "ninguna con volumen"}) tiene IV válida`,
+  );
 }
 
 export function marketViewRoutes(deps: RouteDeps) {
   return new Hono().get("/market-view", async (c) => {
-    const [chain, curve] = await Promise.all([
-      mcp<IolOptionsChain>(deps, "get_options_chain", { symbol: MARKET_VIEW_UNDERLYING }),
-      mcp<IolYieldCurve>(deps, "get_yield_curve", { curve_id: MARKET_VIEW_CURVE }),
-    ]);
-    // Los días al vencimiento se cuentan desde la hora de la curva (en vivo es "ahora"; con fixtures, la hora en que se grabaron).
+    let found;
+    try {
+      found = await new MarketDiscovery(deps.mcp).curve("ars-fija");
+    } catch (err) {
+      throw new HttpError(502, err instanceof Error ? err.message : String(err));
+    }
+    if (!found.ok) throw new HttpError(502, found.reason);
+    const curve = { ...(found.value.curve as IolYieldCurve), curve_id: found.value.curveId, label: found.value.label };
+    // Los días al vencimiento se cuentan desde la hora de la curva (en vivo es "ahora").
     const asOf = curve.as_of && !Number.isNaN(Date.parse(curve.as_of)) ? new Date(curve.as_of) : new Date();
-    return c.json(buildMarketView(chain, curve, asOf));
+    const { chain, reason } = await pickUnderlying(deps, asOf);
+    const view = buildMarketView(chain, curve, asOf);
+    view.options.underlyingReason = reason;
+    view.readout[0] = `${view.readout[0]} Subyacente elegido: ${reason}.`;
+    return c.json(view);
   });
 }

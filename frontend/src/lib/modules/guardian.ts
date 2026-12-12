@@ -8,8 +8,7 @@
  * siempre (validar → confirmar → DDJJ si hace falta).
  *
  * Precios: en vivo, el último precio de IOL (`GET /quotes` → `get_asset_quote`) se pisa
- * sobre la cartera con `withQuotes`. `applyShock` mueve precios a mano y solo se usa en
- * modo mock. Los SL/TP que ya están armados en IOL (`get_stop_loss_and_take_profit`)
+ * sobre la cartera con `withQuotes`. Los SL/TP que ya están armados en IOL (`get_stop_loss_and_take_profit`)
  * se muestran al lado con `guardPrice`; este módulo no crea ni borra órdenes.
  *
  * Funciones puras, sin imports en tiempo de ejecución, para poder testearlas con
@@ -41,9 +40,6 @@ export interface GuardianAlert {
   /** Lo que entraría por vender todo al precio de hoy, antes de comisiones. */
   proceeds: number;
 }
-
-/** Comisión estimada de una venta de acciones (la misma que usa el mock de compra). */
-export const SELL_FEE_PCT = 0.006;
 
 /** Tolerancia para que 4500 contra 5000 cuente como −10 % exacto pese al redondeo binario. */
 const EPS = 1e-9;
@@ -86,12 +82,6 @@ export function guardsFor(symbol: string, guards: IolGuard[]): IolGuard[] {
   return guards.filter((g) => g.enabled && g.symbol.toUpperCase() === symbol.toUpperCase());
 }
 
-/** Precios con un movimiento simulado (−0.15 = todo cae 15 %). Solo en modo mock: en vivo se usan los de IOL. */
-export function applyShock(positions: Position[], shockPct: number): Position[] {
-  if (!shockPct) return positions;
-  return positions.map((p) => ({ ...p, price: p.price * (1 + shockPct) }));
-}
-
 /**
  * Qué reglas saltaron. Una tenencia dispara a lo sumo una alerta: si el precio está
  * por debajo del stop-loss no puede estar a la vez por encima del take-profit.
@@ -115,9 +105,17 @@ export function evaluateGuardian(positions: Position[], rules: GuardianRule[]): 
   return alerts.sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
 }
 
-/** La venta que propone una alerta, lista para el flujo de ejecución. Vende toda la tenencia. */
-export function guardianSellOption(alert: GuardianAlert, position: Position, traceId: string): Option {
-  const fees = alert.proceeds * SELL_FEE_PCT;
+/**
+ * La venta que propone una alerta, lista para el flujo de ejecución. Vende toda la tenencia.
+ * `feeRate`: la comisión que IOL cobró en las últimas órdenes de la cuenta (`GET /reference`);
+ * `null` si no se pudo medir, y entonces el resultado va antes de comisiones (IOL las informa al validar).
+ */
+export function guardianSellOption(alert: GuardianAlert, position: Position, traceId: string, feeRate: number | null): Option {
+  const fees = feeRate != null && feeRate > 0 ? alert.proceeds * feeRate : 0;
+  const feeNote =
+    feeRate != null && feeRate > 0
+      ? ` Descontamos ${(feeRate * 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}% de comisión, lo que IOL te cobró en tus últimas órdenes.`
+      : " El resultado es antes de comisiones: la comisión exacta la informa IOL al validar, antes de confirmar.";
   const cost = position.averageEntryPrice * position.quantity;
   const label = TRIGGER_LABEL[alert.trigger];
   return {
@@ -137,7 +135,7 @@ export function guardianSellOption(alert: GuardianAlert, position: Position, tra
         ? "Si el precio rebota después, te perdés la recuperación."
         : "Si el precio sigue subiendo, te perdés esa suba.",
     ],
-    explanation: `Tu regla de ${label.toLowerCase()} para ${alert.symbol} saltó: está ${pct(alert.changePct)} contra tu precio de compra.`,
+    explanation: `Tu regla de ${label.toLowerCase()} para ${alert.symbol} saltó: está ${pct(alert.changePct)} contra tu precio de compra.${feeNote}`,
     order: { type: "order", symbol: alert.symbol, market: "BCBA", side: "sell", quantity: alert.quantity, settlementTerm: "t1" },
     traceId,
   };

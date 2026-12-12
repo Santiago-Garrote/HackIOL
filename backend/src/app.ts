@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { loadConfig, type Config } from "./config.js";
-import { getMcpClient } from "./mcp/index.js";
+import { checkMcpConnection, getMcpClient, resetMcpConnection } from "./mcp/index.js";
+import { McpClientError } from "./mcp/live-client.js";
 import type { McpClient } from "./mcp/types.js";
 import { HttpError } from "./http-error.js";
 import type { RouteDeps } from "./routes/deps.js";
@@ -14,6 +15,8 @@ import { playbooksRoutes } from "./routes/playbooks.js";
 import { stressRoutes } from "./routes/stress.js";
 import { rulesRoutes } from "./routes/rules.js";
 import { tracesRoutes } from "./routes/traces.js";
+import { referenceRoutes } from "./routes/reference.js";
+import { mcpAuthRoutes } from "./routes/mcp-auth.js";
 import { createKvStore, useKv, type KvStore } from "./storage/kv.js";
 import { BlobTraceLogger, createTraceLogger, type TraceLogger } from "./traces/index.js";
 import { persistTraces } from "./traces/store.js";
@@ -30,7 +33,7 @@ export interface AppOptions {
 /** Arma la app sin abrir un puerto: `index.ts` la sirve y los tests usan `app.request()`. */
 export function createApp({
   config = loadConfig(),
-  mcp = getMcpClient(config.mcpMode),
+  mcp = getMcpClient(),
   traces = createTraceLogger(config.traceStore),
   discover,
   kv = createKvStore(config.stateStore),
@@ -52,10 +55,17 @@ export function createApp({
   app.route("/", playbooksRoutes(deps));
   app.route("/", modulesRoutes(deps));
   app.route("/", marketViewRoutes(deps));
+  app.route("/", referenceRoutes(deps));
+  app.route("/", mcpAuthRoutes({ check: () => checkMcpConnection(mcp), reset: () => resetMcpConnection(mcp) }));
 
   app.notFound((c) => c.json({ error: `No existe ${c.req.method} ${c.req.path}` }, 404));
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    // IOL no respondió (sin token, token vencido, red): 502 con el motivo, nunca datos de respaldo.
+    if (err instanceof McpClientError) {
+      console.error(err.message);
+      return c.json({ error: `No se pudo consultar el MCP de IOL: ${err.message}` }, 502);
+    }
     console.error(err);
     return c.json({ error: err.message || "Error interno" }, 500);
   });

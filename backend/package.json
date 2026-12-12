@@ -14,8 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:contracts": "node tools/check-contracts.mjs",
     "login": "tsx scripts/login.ts",
-    "smoke": "tsx scripts/smoke-balance.ts",
-    "record-fixture": "tsx scripts/record-fixture.ts"
+    "smoke": "tsx scripts/smoke-balance.ts"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.34.0",

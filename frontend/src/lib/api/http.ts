@@ -1,13 +1,18 @@
 import type { Api } from "./client";
 import { ApiError, isUnavailable } from "./errors";
 
-/** URL del backend, sin la barra final. Vacía si no está configurada. */
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+/**
+ * URL del backend, sin la barra final. Sale de `NEXT_PUBLIC_API_URL`; solo en `next dev`, si falta,
+ * se usa el backend local (http://localhost:8000). `next build` falla sin ella (ver `next.config.ts`).
+ */
+export const API_URL =
+  (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "") ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 
-const BASE_URL = API_URL || "http://localhost:8000";
+const BASE_URL = API_URL;
 
 /** `route` es la ruta sin ids ("/traces/:id"), para los mensajes. */
-async function call<T>(path: string, init?: RequestInit, route = path): Promise<T> {
+export async function call<T>(path: string, init?: RequestInit, route = path): Promise<T> {
   const endpoint = `${init?.method ?? "GET"} ${route}`;
   let res: Response;
   try {
@@ -53,4 +58,9 @@ export const httpApi: Api = {
   fireRule: (req) => post("/rules/fire", req),
   getRules: () => call("/rules"),
   saveRules: (rules) => call("/rules", { method: "PUT", body: JSON.stringify(rules) }),
+  getMcpStatus: () => call("/mcp/status"),
+  connectMcp: (req = {}, connectKey) =>
+    call("/mcp/connect", { method: "POST", body: JSON.stringify(req), headers: connectKey ? { "x-connect-key": connectKey } : {} }),
+  disconnectMcp: (connectKey) =>
+    call("/mcp/disconnect", { method: "POST", body: "{}", headers: connectKey ? { "x-connect-key": connectKey } : {} }),
 };

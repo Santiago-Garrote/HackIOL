@@ -1,9 +1,9 @@
 "use client";
 
+import { IolConnect } from "./IolConnect";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { API_MODE } from "@/lib/api/client";
 import { Icon, type IconName } from "./Icon";
 
 /**
@@ -105,9 +105,7 @@ function TopBar() {
         Buscar por nombre o por símbolo <Icon name="search" className="size-4 text-primary" />
       </div>
       <div className="ml-auto flex items-center gap-2">
-        {API_MODE === "mock" && (
-          <span className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">Datos de prueba</span>
-        )}
+        <IolConnect />
         {(["bell", "headset", "chart", "star", "alarm"] as const).map((name) => (
           <span key={name} aria-hidden className="hidden size-8 place-items-center rounded-md bg-lavender text-primary sm:grid">
             <Icon name={name} className="size-[17px]" />

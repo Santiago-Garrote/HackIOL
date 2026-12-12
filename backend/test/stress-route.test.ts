@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import type { RecommendResponse, StressResponse, Trace } from "../src/contracts.js";
-import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
+import type { StressResponse, Trace } from "../src/contracts.js";
 import type { McpClient } from "../src/mcp/types.js";
-import { PASO_2019, discoverAs, withAssetInfo } from "./stress-fakes.js";
+import { PASO_2019, discoverAs, withAssetInfo, fakeIolMcp, seedOptions } from "./stress-fakes.js";
 
 // La búsqueda del antecedente es falsa (devuelve PASO 2019) y `get_asset_info` sale de stress-fakes: sin red.
 const app = createApp({ config: loadConfig({}), mcp: withAssetInfo(), discover: discoverAs(PASO_2019) });
@@ -42,7 +41,7 @@ describe("POST /stress (#54, #55)", () => {
   it("titular sin precedente → noPrecedent con motivo, sin análogo ni impactos", async () => {
     const none = createApp({
       config: loadConfig({}),
-      mcp: new FixtureMcpClient(),
+      mcp: fakeIolMcp(),
       discover: async () => ({ crisis: null, reason: "No se encontró un antecedente histórico parecido a este titular", cause: "sin-antecedente" }),
     });
     const res = await post(none, "/stress", { headline: "Messi gana otro Balón de Oro", profile: "moderado" });
@@ -57,7 +56,7 @@ describe("POST /stress (#54, #55)", () => {
   });
 
   it("con optionIds estresa las opciones del Recomendador (#53)", async () => {
-    const rec = (await (await post(app, "/recommend", { text: "Tengo $1.000.000 para 30 días", profile: "moderado" })).json()) as RecommendResponse;
+    const rec = seedOptions("trace-rec-route");
     const ids = rec.options.map((o) => o.id);
     expect(ids.length).toBeGreaterThan(0);
     const res = await post(app, "/stress", { headline: "Sorpresa electoral en las PASO: se dispara el riesgo país", profile: "moderado", optionIds: ids });
@@ -72,7 +71,10 @@ describe("POST /stress (#54, #55)", () => {
       expect(i.proxy).toBe(true);
     }
     for (const o of rec.options.filter((x) => x.kind === "caucion" || x.kind === "lecap")) {
-      expect(body.impacts.find((x) => x.label.startsWith(o.title))!.shockPct).toBe(0);
+      // Sin historia propia: el peso medido con el dólar implícito, que en las PASO 2019 subió → pierde.
+      const i = body.impacts.find((x) => x.label.startsWith(o.title))!;
+      expect(i.shockPct).toBeLessThan(0);
+      expect(i.proxy).toBe(true);
     }
     const trace = (await (await app.request(`/traces/${body.traceId}`)).json()) as Trace;
     expect(trace.links).toContain(rec.traceId);

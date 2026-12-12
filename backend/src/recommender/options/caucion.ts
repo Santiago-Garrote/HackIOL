@@ -1,6 +1,7 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
+import { FEE_UNKNOWN_PREFIX, FEE_UNKNOWN_TEXT, reportedFees } from "./fees.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -9,11 +10,8 @@ interface CaucionRate {
   days: number;
   due_date: string;
   rate: number;
-  min_amount: number;
+  min_amount?: number;
 }
-
-/** Mínimo de IOL para una caución colocadora en pesos, si la tool no lo informa. */
-const DEFAULT_MIN_AMOUNT = 100_000;
 
 const CAUCION_ARGS = { caucion_type: "colocadora", currency: "ARS" } as const;
 
@@ -42,26 +40,32 @@ export async function buildCaucionOption(intent: Intent, mcp: McpClient, traceId
     return skip(traceId, "no se pudo consultar la tasa de caución", String(err));
   }
 
-  const minAmount = quote.min_amount > 0 ? quote.min_amount : DEFAULT_MIN_AMOUNT;
-  if (amount < minAmount) {
+  // El mínimo lo informa IOL en la tasa; si no lo informa, lo controla validate_caucion más abajo.
+  const minAmount = typeof quote.min_amount === "number" && quote.min_amount > 0 ? quote.min_amount : null;
+  if (minAmount != null && amount < minAmount) {
     return skip(traceId, `el monto es menor al mínimo de ${ars(minAmount)} para ${days} días`, quote);
   }
-  addStep(traceId, "data", `Caución a ${days} días: TNA ${pct(quote.rate)} según IOL`, quote);
+  addStep(
+    traceId,
+    "data",
+    `Caución a ${days} días: TNA ${pct(quote.rate)} según IOL` +
+      (minAmount != null ? `, mínimo ${ars(minAmount)}` : "; IOL no informó el mínimo (lo controla validate_caucion)"),
+    quote,
+  );
 
-  let fees: number;
+  let fees: number | null;
   try {
     const validation = unwrap(await mcp.callTool("validate_caucion", { ...CAUCION_ARGS, amount, days }));
     if (!isRecord(validation) || validation.valid === false || "error" in validation) {
       return skip(traceId, "IOL rechazó la caución al validarla", validation);
     }
-    const reported = readFees(validation);
-    fees = reported ?? 0;
+    fees = reportedFees(validation);
     addStep(
       traceId,
       "data",
-      reported === null
-        ? "validate_caucion no informó comisiones: se toman como $0"
-        : `Comisiones de la caución según IOL: ${ars(reported)}`,
+      fees === null
+        ? "validate_caucion no informó comisiones: quedan sin informar y no se restan"
+        : `Comisiones de la caución según IOL: ${ars(fees)}`,
       validation,
     );
   } catch (err) {
@@ -70,13 +74,13 @@ export async function buildCaucionOption(intent: Intent, mcp: McpClient, traceId
 
   const tna = quote.rate / 100;
   const interest = amount * tna * (days / 365);
-  const finalAmount = round2(amount + interest - fees);
+  const finalAmount = round2(amount + interest - (fees ?? 0));
   const netResult = round2(finalAmount - amount);
   const dueDate = formatDate(quote.due_date);
   const plazo = days === 1 ? "1 día" : `${days} días`;
 
   const feesText =
-    fees > 0 ? `menos ${ars(fees)} de comisiones` : "IOL no informó comisiones al validarla";
+    fees === null ? "IOL no informó la comisión al validarla, así que no está restada" : `menos ${ars(fees)} de comisiones`;
 
   const option: Option = {
     id: "opt-caucion",
@@ -88,12 +92,14 @@ export async function buildCaucionOption(intent: Intent, mcp: McpClient, traceId
     finalAmount: { currency: "ARS", amount: finalAmount },
     netResult: { currency: "ARS", amount: netResult },
     tna,
-    fees: { currency: "ARS", amount: round2(fees) },
+    fees: { currency: "ARS", amount: round2(fees ?? 0) },
     riskLevel: "bajo",
     risks: [
       `La plata queda inmovilizada hasta el ${dueDate}: no la podés retirar antes.`,
       "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
-      ...(fees > 0 ? [] : ["IOL no informó comisiones al validar: el resultado final puede ser algo menor."]),
+      ...(fees === null
+        ? [`${FEE_UNKNOWN_PREFIX}: ${FEE_UNKNOWN_TEXT}, pero validate_caucion no la dio; no está restada y el resultado final puede ser algo menor.`]
+        : []),
     ],
     explanation:
       `Le prestás tus ${ars(amount)} a otros inversores por ${plazo} y el mercado garantiza que te los devuelvan. ` +
@@ -107,6 +113,7 @@ export async function buildCaucionOption(intent: Intent, mcp: McpClient, traceId
     tna,
     interest: round2(interest),
     fees,
+    minAmount: minAmount ?? "IOL no lo informó",
   });
   return option;
 }
@@ -127,31 +134,6 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function isRate(v: unknown): v is CaucionRate {
   return isRecord(v) && typeof v.rate === "number" && v.rate > 0 && typeof v.due_date === "string";
-}
-
-/**
- * Comisiones informadas por `validate_caucion`, o `null` si no trae ninguna.
- * Al 12/12/2026 el simulador solo devuelve `valid` y `validation_id`.
- */
-function readFees(v: Record<string, unknown>): number | null {
-  for (const key of ["fees", "estimated_fees", "commission", "commissions"]) {
-    const n = asNumber(v[key]);
-    if (n !== null) return n;
-  }
-  const cost = v.cost ?? v.estimated_cost;
-  if (isRecord(cost)) {
-    for (const key of ["fees", "commission", "commissions"]) {
-      const n = asNumber(cost[key]);
-      if (n !== null) return n;
-    }
-  }
-  return null;
-}
-
-function asNumber(v: unknown): number | null {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (isRecord(v) && typeof v.amount === "number" && Number.isFinite(v.amount)) return v.amount;
-  return null;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

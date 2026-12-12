@@ -27,3 +27,7 @@ out/
 
 # Logs
 *.log
+
+# Bot run data (real simulator account data) and caches
+bot/runs/
+bot/__pycache__/

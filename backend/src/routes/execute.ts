@@ -5,7 +5,7 @@ import { HttpError } from "../http-error.js";
 import { readJson, requireProfile, requireString, type RouteDeps } from "./deps.js";
 
 /**
- * Ejecución contra el MCP de IOL (`deps.mcp`: fixtures en modo fixture, IOL en prod):
+ * Ejecución contra el MCP de IOL (`deps.mcp`, siempre el MCP real; los tests pasan uno falso):
  * validar (`validate_*`) → DDJJ (`get_ddjj`, y `accept_ddjj` solo con el sí del usuario) →
  * confirmar (`place_*` con la validación vigente) → estado (`get_order_status`).
  * Errores del MCP → 502; IOL rechaza la validación → 422. Ver `execute/index.ts`.

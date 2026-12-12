@@ -1,13 +1,13 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
-import { splitOrderFee } from "./fees.js";
-import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
+import { AR_MARKET, AR_TERM, MarketDiscovery, type CurvePoint } from "../market-discovery.js";
+import { feeRisk, splitOrderFee, validateOrder } from "./fees.js";
+import { UNKNOWN_FEE_RATE, type FeeRate } from "./fee-rate.js";
+
+export type { CurvePoint } from "../market-discovery.js";
 
 type Intent = RecommendResponse["intent"];
-
-/** Curva de IOL con las letras y bonos del Tesoro en pesos a tasa fija (LECAP / BONCAP). */
-export const LECAP_CURVE_ID = "ars-fija-soberana";
 
 /**
  * Cuánto puede alejarse el vencimiento del plazo pedido, para los dos lados:
@@ -18,26 +18,6 @@ export const TOLERANCE_RATIO = 0.25;
 
 export function toleranceDays(termDays: number): number {
   return Math.max(MIN_TOLERANCE_DAYS, Math.ceil(termDays * TOLERANCE_RATIO));
-}
-
-/** Un bono de la curva, tal como lo devuelve `get_yield_curve` (solo lo que usamos). */
-export interface CurvePoint {
-  ticker: string;
-  state: "fitted" | "shown" | "invalid";
-  /** Días al vencimiento desde la fecha de liquidación de la curva. */
-  days: number | null;
-  maturity_date: string | null;
-  tir: number | null;
-  tna: number | null;
-  /** Lo que paga al vencimiento cada 100 nominales; null en bonos con cupón. */
-  final_amount: number | null;
-  coupon_rate: number | null;
-}
-
-interface YieldCurve {
-  as_of: string;
-  settlement_date: string;
-  points: CurvePoint[];
 }
 
 interface FixedIncomeSimulation {
@@ -94,22 +74,30 @@ const percent = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFra
 
 /**
  * Opción LECAP (#45): letra del Tesoro en pesos a tasa fija, comprada en BCBA y tenida al vencimiento.
- * Los montos salen de `simulate_fixed_income_by_amount`; la curva solo sirve para elegir la letra.
+ * La curva es la de pesos a tasa fija soberana que lista IOL (`MarketDiscovery.curve("ars-fija")`) y solo
+ * sirve para elegir la letra; los montos salen de `simulate_fixed_income_by_amount`.
  */
 export async function buildLecapOption(
   intent: Intent,
   mcp: McpClient,
   traceId: string,
-  fee: FeeRate = FIXED_FEE_RATE,
+  fee: FeeRate = UNKNOWN_FEE_RATE,
+  discovery: MarketDiscovery = new MarketDiscovery(mcp, traceId),
 ): Promise<Option | null> {
   const { amount, termDays } = intent;
   if (amount.currency !== "ARS" || amount.amount <= 0 || termDays <= 0) return null;
 
   try {
-    const curve = unwrap<YieldCurve>(await mcp.callTool("get_yield_curve", { curve_id: LECAP_CURVE_ID }));
+    const found = await discovery.curve("ars-fija");
+    if (!found.ok) {
+      addStep(traceId, "alternatives", `LECAP descartada: ${found.reason}`);
+      return null;
+    }
+    const { curve, curveId, reason } = found.value;
     const point = pickLecap(curve.points ?? [], termDays);
-    addStep(traceId, "data", "Curva de LECAPs y BONCAPs consultada en IOL", {
-      curveId: LECAP_CURVE_ID,
+    addStep(traceId, "data", `Curva de LECAPs y BONCAPs consultada en IOL (${curveId})`, {
+      curveId,
+      reason,
       asOf: curve.as_of,
       candidates: (curve.points ?? [])
         .filter((p) => p.final_amount != null)
@@ -139,34 +127,32 @@ export async function buildLecapOption(
     const order = {
       type: "order" as const,
       symbol: point.ticker,
-      market: "BCBA" as const,
+      market: AR_MARKET,
       side: "buy" as const,
       amount: amount.amount,
-      settlementTerm: "t1" as const,
+      settlementTerm: AR_TERM,
     };
-    let validation: unknown;
-    try {
-      validation = unwrap(
-        await mcp.callTool("validate_order", {
-          asset: order.symbol,
-          market: order.market,
-          side: order.side,
-          type: "market",
-          settlement_term: order.settlementTerm,
-          amount: order.amount,
-        }),
-      );
-    } catch (err) {
-      validation = { error: err instanceof Error ? err.message : String(err) };
-    }
-    // IOL no informa la comisión antes de la DDJJ: usamos la misma estimación que MEP, una sola punta
-    // porque la letra se tiene al vencimiento. Orden por monto: la comisión sale del mismo monto.
-    const { invested, fee: fees } = splitOrderFee(amount.amount, fee.rate);
+    const validation = await validateOrder(mcp, {
+      asset: order.symbol,
+      market: order.market,
+      side: order.side,
+      type: "market",
+      settlement_term: order.settlementTerm,
+      amount: order.amount,
+    });
+    // Una sola punta: la letra se tiene al vencimiento. Orden por monto: la comisión sale del mismo monto.
+    const buy = splitOrderFee(amount.amount, fee, validation.fees);
+    const invested = buy.invested;
+    const fees = buy.amount ?? 0;
     addStep(
       traceId,
       "data",
-      `Comisión de la LECAP estimada en ${feePercent(fee)} (IOL no la informa antes de la DDJJ${fee.source === "iol" ? `; sale de ${fee.sample} órdenes reales de la cuenta` : ""})`,
-      { feeRate: fee.rate, feeSource: fee.source, feeSample: fee.sample, fees, validation },
+      buy.source === "validación"
+        ? `Comisión de la LECAP informada por IOL al validar: ${pesos(fees)}`
+        : buy.source === "medida"
+          ? `Comisión de la LECAP: ${pesos(fees)}, con la tasa que IOL cobró en ${fee.sample} órdenes reales de la cuenta (validate_order no la informó)`
+          : "Comisión de la LECAP sin informar: validate_order no la dio y no hay órdenes ejecutadas para medirla (IOL la informa al validar)",
+      { feeRate: fee.rate, feeSource: fee.source, feeSample: fee.sample, fee: buy, validation: validation.status, raw: validation.raw },
     );
 
     const finalAmount = (amount.amount + sim.gain) * (invested / amount.amount);
@@ -180,7 +166,8 @@ export async function buildLecapOption(
     const explanation =
       `Comprás la ${name} ${point.ticker}, una letra del Tesoro en pesos a tasa fija. ` +
       `Si la tenés hasta que vence (${maturity}, en ${days} días), por tus ${pesos(amount.amount)} ` +
-      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}, neto de una comisión estimada de ${pesos(fees)} ` +
+      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}, ` +
+      (buy.source === "desconocida" ? "antes de la comisión (IOL la informa al validar) " : `neto de una comisión de ${pesos(fees)} `) +
       `y antes de impuestos.` +
       (tna !== undefined ? ` La letra rinde una TNA de ${percent(tna)} antes de la comisión.` : "");
 
@@ -207,7 +194,10 @@ export async function buildLecapOption(
       risks: [
         "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
         "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
-        `La comisión es estimada: ${feePercent(fee)} de la compra, ${feeRateText(fee)}. IOL confirma el costo exacto después de firmar la DDJJ.`,
+        feeRisk([{ name: `compra de ${point.ticker}`, fee: buy }], fee, (_, n) => pesos(n)),
+        ...(validation.status === "requires_ddjj"
+          ? ["IOL pide firmar una declaración jurada (DDJJ) para operarla; el costo exacto se confirma después."]
+          : []),
       ],
       explanation,
       order,

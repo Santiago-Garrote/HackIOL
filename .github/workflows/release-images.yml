@@ -76,29 +76,32 @@ jobs:
         env:
           REGISTRY: ${{ steps.meta.outputs.registry }}
           TAG: ${{ steps.meta.outputs.tag }}
-          # Optional repo variable (not a secret): the backend URL the browser
-          # calls, inlined at build time. Unset keeps the Containerfile default.
+          # Repo variable (not a secret): the deployed backend URL the browser
+          # calls, inlined at build time. Required: the frontend build refuses
+          # a live build without it (it would call localhost).
           API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NAME: ${{ vars.NAME || 'hackiol' }}
         run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Set the repo variable NEXT_PUBLIC_API_URL to the deployed backend URL (terraform output backend_url)."
+            exit 1
+          fi
           source="https://github.com/$GITHUB_REPOSITORY"
           podman build \
             --label "org.opencontainers.image.source=$source" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$TAG" \
             -f backend/Containerfile \
-            -t "$REGISTRY/hackiol-backend:$TAG" \
+            -t "$REGISTRY/$NAME-backend:$TAG" \
             backend
-          args=()
-          if [ -n "$API_URL" ]; then
-            args+=(--build-arg "NEXT_PUBLIC_API_URL=$API_URL")
-          fi
+          args=(--build-arg "NEXT_PUBLIC_API_URL=$API_URL")
           podman build \
             --label "org.opencontainers.image.source=$source" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$TAG" \
             "${args[@]}" \
             -f frontend/Containerfile \
-            -t "$REGISTRY/hackiol-frontend:$TAG" \
+            -t "$REGISTRY/$NAME-frontend:$TAG" \
             frontend
 
       - name: Push images
@@ -106,8 +109,9 @@ jobs:
           REGISTRY: ${{ steps.meta.outputs.registry }}
           TAG: ${{ steps.meta.outputs.tag }}
           LATEST: ${{ steps.meta.outputs.latest }}
+          NAME: ${{ vars.NAME || 'hackiol' }}
         run: |
-          for name in hackiol-backend hackiol-frontend; do
+          for name in "$NAME-backend" "$NAME-frontend"; do
             image="$REGISTRY/$name"
             podman push "$image:$TAG"
             if [ "$LATEST" = true ]; then
