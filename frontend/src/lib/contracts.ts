@@ -59,7 +59,10 @@ export interface Option {
   termDays: number;
   /** Lo que tenés al final del plazo, neto de comisiones y antes de impuestos. */
   finalAmount: Money;
-  /** Ganancia neta en la moneda de origen. */
+  /**
+   * Ganancia neta. En opciones que quedan en otra moneda (dólar MEP) viene en esa
+   * moneda y es lo que tenés al final: la ganancia en pesos depende del dólar futuro.
+   */
   netResult: Money;
   /** Tasa nominal anual, decimal (0.26 = 26%). */
   tna?: number;
@@ -128,6 +131,8 @@ export interface StressResponse {
   noPrecedent: boolean;
   impacts: PositionImpact[];
   total: { pct: number; amount: Money };
+  /** Valor de la cartera (o de las opciones estresadas) hoy, en pesos. */
+  portfolioValue?: Money;
   traceId: string;
 }
 
