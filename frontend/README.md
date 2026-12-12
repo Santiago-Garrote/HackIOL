@@ -24,6 +24,21 @@ npm run dev                 # http://localhost:3000
 | `src/components/execute` | Botón y flujo de ejecución (#62–#65) |
 | `src/components/Disclaimer.tsx` | Aviso legal (#60) |
 | `src/app/recomendador`, `src/app/stress` | Pantallas (#57, #58) |
+| `src/app/modulos`, `src/components/modulos` | Módulos del Auto inversor (#94): guardián SL/TP, calendario de cobros, seguro con puts |
+| `src/lib/modules` | Lógica pura de los módulos (`node --test src/lib/modules/modules.test.mjs`) |
+| `src/lib/api/modules.ts`, `moduleFixtures.ts` | API de módulos (mock/HTTP) y datos reales del simulador del 12/12 |
+
+## Módulos del Auto inversor (#94)
+
+Cada módulo solo propone: deja una traza (Disparador → Datos → Razonamiento → Alternativas → Decisión) y, si hay operación, la manda por el flujo de siempre (validar → confirmar → DDJJ). La traza de la ejecución enlaza a la del módulo.
+
+| Módulo | Mock | Camino en vivo (MCP de IOL) |
+|--------|------|-----------------------------|
+| Guardián SL/TP | Umbrales por acción contra el precio de compra; selector para simular una caída o suba | `get_portfolio`; la regla se puede dejar armada en IOL con `create_stop_loss_or_take_profit` (condición `percent`) |
+| Calendario de cobros | Fechas de prospecto (AL30, AL29D, S29E7, T30A7) | `get_next_corporate_events` por ticker |
+| Seguro con opciones | Puts de GGAL reales del simulador | `get_options_chain`; solo perfil agresivo y solo compra de puts (`checkPolicy`) |
+
+Vender algo que ya tenés pasa la política con cualquier perfil (baja el riesgo); vender opciones sigue bloqueado.
 
 ## Convenciones
 
