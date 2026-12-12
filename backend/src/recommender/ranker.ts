@@ -1,9 +1,15 @@
-import type { Money, Option, Profile, RiskLevel } from "../contracts.js";
+import type { InstrumentKind, Money, Option, Profile, RiskLevel } from "../contracts.js";
 
 export interface RankContext {
   profile: Profile;
   /** Dólar MEP de hoy, para pasar a pesos las opciones que terminan en dólares. */
   mep: number;
+  /**
+   * Shock por tipo de instrumento del análogo del Stress test (#82), decimal. Solo
+   * desempata: a igual resultado y riesgo, va primero la que menos perdería si se
+   * repite el análogo. Sin shock para un tipo, cuenta como 0.
+   */
+  shocks?: Partial<Record<InstrumentKind, number>>;
 }
 
 /**
@@ -58,6 +64,7 @@ function difference(diff: number, other: Option): string {
  */
 export function rankOptions(options: ReadonlyArray<Option | null | undefined>, ctx: RankContext): Option[] {
   const penalty = RISK_PENALTY[ctx.profile];
+  const shockOf = (o: Option): number => ctx.shocks?.[o.kind] ?? 0;
   const scored = options
     .filter((o): o is Option => o != null)
     .map((option, index) => {
@@ -69,6 +76,7 @@ export function rankOptions(options: ReadonlyArray<Option | null | undefined>, c
     (a, b) =>
       (a.key === b.key ? 0 : b.key > a.key ? 1 : -1) ||
       penalty[a.option.riskLevel] - penalty[b.option.riskLevel] ||
+      shockOf(b.option) - shockOf(a.option) ||
       a.index - b.index,
   );
 

@@ -4,12 +4,14 @@ import type {
   Option,
   OrderStatus,
   Profile,
+  RiskContext,
   Trace,
   TraceStep,
   TraceStepKind,
 } from "@/lib/contracts";
 import type { Api } from "./client";
 import { checkPolicy, PROFILE_ALLOW_LIST } from "@/lib/policy";
+import { shockText } from "@/lib/riskContext";
 import { formatARS, formatChange, formatMoney, formatQuote, formatUSD } from "@/lib/format";
 import type { AlternativeItem, AlternativesDetail, ConfirmationDetail, ReasoningDetail } from "@/lib/traceDetail";
 import type { ModuleTraceRequest } from "@/lib/modules/types";
@@ -183,6 +185,29 @@ function logExecutionContext(traceId: string, req: ExecuteValidateRequest) {
   });
 }
 
+/**
+ * Contexto de riesgo del stress test (#82, #84), como en el backend: cada opción dice qué
+ * le pasaría si se repite el análogo. A diferencia del backend (que solo desempata), el
+ * mock reordena por el shock para que en modo mock se vea el cambio. Con `noPrecedent`
+ * solo lo aclara.
+ */
+function applyRiskContext(options: Option[], rc: RiskContext): Option[] {
+  const shockOf = (o: Option) => rc.shocks[o.kind] ?? 0;
+  const ranked = rc.noPrecedent
+    ? options
+    : options
+        .map((option, index) => ({ option, index }))
+        .sort((a, b) => shockOf(b.option) - shockOf(a.option) || a.index - b.index)
+        .map(({ option }) => option);
+  const movedUp = !rc.noPrecedent && ranked[0] !== options[0];
+  return ranked.map((o, rank) => {
+    const lines = [`Si se repite ${rc.analogName}, esta opción ${shockText(o.kind, rc)}.`];
+    if (rc.noPrecedent) lines.push("Es solo una referencia: el stress test no encontró un precedente parecido.");
+    else if (rank === 0 && movedUp) lines.push(`Por eso la subimos al primer lugar: es la que mejor aguanta ese escenario.`);
+    return { ...o, risks: [...o.risks, lines[0]], explanation: [o.explanation, ...lines].join(" ") };
+  });
+}
+
 /** Saca monto y plazo de un texto como "Tengo $1.000.000 para 30 días". */
 function parseIntent(text: string): { amount: number; termDays: number } {
   const amountMatch = text.replace(/\./g, "").match(/\$?\s*(\d+(?:,\d+)?)\s*(mil|k|palos?|millones?|m)?/i);
@@ -240,10 +265,12 @@ export const mockApi: Api = {
     addStep(trace.id, "data", "Tasas de caución, curva de LECAPs y dólar MEP consultados en IOL", {
       tools: ["get_caucion_rates", "get_yield_curve", "get_asset_quote"],
     });
-    const options = mockOptions(amount, termDays, trace.id);
+    let options = mockOptions(amount, termDays, trace.id);
     // "compralo en GGAL": si el texto nombra una acción, va primera (y la política de perfil decide si se puede).
     const stock = findMockStock(req.text);
     if (stock) options.unshift(mockEquityOption(stock, amount, termDays, trace.id));
+    const rc = req.riskContext;
+    if (rc) options = applyRiskContext(options, rc);
     optionsByTrace.set(trace.id, options);
     // La que más deja dentro de lo que el perfil permite.
     const chosen = options.find((o) => checkPolicy(req.profile, o).allowed) ?? options[0];
@@ -253,6 +280,13 @@ export const mockApi: Api = {
           ? ["Venís de un stress test: buscamos opciones que te cuiden la plata si se repite esa crisis."]
           : []),
         `Entendimos ${formatARS(amount)} por ${termDays} días, con perfil ${req.profile}.`,
+        ...(rc
+          ? [
+              rc.noPrecedent
+                ? `Escenario del stress test: ${rc.analogName}. No hay un precedente parecido, así que no cambiamos el orden.`
+                : `Escenario del stress test: ${rc.analogName}. Va primero la opción que mejor aguantaría si se repite.`,
+            ]
+          : []),
         ...(stock ? [`Nombraste ${stock}: la sumamos a la comparación, aunque no tiene rendimiento asegurado.`] : []),
         "Para cada opción calculamos cuánta plata te queda al final del plazo, ya descontadas las comisiones.",
         "Las ordenamos de la que más te deja a la que menos, y marcamos las que tu perfil no permite.",
