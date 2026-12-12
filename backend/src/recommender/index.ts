@@ -3,7 +3,10 @@ import { HttpError } from "../http-error.js";
 import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
+import { buildBondArsOption } from "./options/bond-ars.js";
+import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
+import { buildCclOption } from "./options/ccl.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
@@ -18,6 +21,9 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+  { name: "bono en pesos", discardPrefix: "Bono en pesos descartado: ", build: buildBondArsOption },
+  { name: "bono en dólares", discardPrefix: "Bono en dólares descartado: ", build: buildBondUsdOption },
+  { name: "dólar CCL", discardPrefix: "CCL descartada: ", build: buildCclOption },
 ];
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;

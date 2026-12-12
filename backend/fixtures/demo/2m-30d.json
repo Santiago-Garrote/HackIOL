@@ -41,14 +41,14 @@
           "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
           "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
         ],
-        "explanation": "Le prestás tus $2.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $2.033.041,10 (ganás $33.041,10), antes de impuestos; IOL no informó comisiones al validarla. Es la que más te deja de las 3 que comparamos, antes de impuestos.",
+        "explanation": "Le prestás tus $2.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $2.033.041,10 (ganás $33.041,10), antes de impuestos; IOL no informó comisiones al validarla. Es la que más te deja de las 6 que comparamos, antes de impuestos.",
         "order": {
           "type": "caucion",
           "currency": "ARS",
           "amount": 2000000,
           "termDays": 30
         },
-        "traceId": "trace-8f7cae2f"
+        "traceId": "trace-49e4c110"
       },
       {
         "id": "opt-lecap-t15e7",
@@ -62,13 +62,13 @@
         "termDays": 32,
         "finalAmount": {
           "currency": "ARS",
-          "amount": 2026321.08
+          "amount": 2025041.2
         },
         "netResult": {
           "currency": "ARS",
-          "amount": 26321.08
+          "amount": 25041.2
         },
-        "tna": 0.20780117837247936,
+        "tna": 0.2004717501805402,
         "fees": {
           "currency": "ARS",
           "amount": 9950.25
@@ -79,7 +79,7 @@
           "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
           "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ."
         ],
-        "explanation": "Comprás la BONCAP T15E7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (15/01/2027, en 32 días), por tus $2.000.000 cobrás $2.026.321: ganás $26.321, neto de una comisión estimada de $9.950 y antes de impuestos. La letra rinde una TNA de 20,8% antes de la comisión. Te deja $6.720 menos que la caución, antes de impuestos.",
+        "explanation": "Comprás la BONCAP T15E7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (15/01/2027, en 32 días), por tus $2.000.000 cobrás $2.025.041: ganás $25.041, neto de una comisión estimada de $9.950 y antes de impuestos. La letra rinde una TNA de 20% antes de la comisión. Te deja $8.000 menos que la caución, antes de impuestos.",
         "order": {
           "type": "order",
           "symbol": "T15E7",
@@ -88,7 +88,89 @@
           "amount": 2000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-8f7cae2f"
+        "traceId": "trace-49e4c110"
+      },
+      {
+        "id": "opt-bono-usd-al30d",
+        "kind": "bono_usd",
+        "instrument": "AL30D",
+        "title": "Bono del Tesoro en dólares",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 1214.55
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 1214.55
+        },
+        "tna": 0.15658993515196715,
+        "fees": {
+          "currency": "ARS",
+          "amount": 20017.3
+        },
+        "riskLevel": "alto",
+        "risks": [
+          "Riesgo soberano en dólares: depende de que el Tesoro pague sus bonos en dólares.",
+          "El precio del bono se mueve todos los días: al final de los 30 días podés tener menos dólares de los que mostramos.",
+          "Primero pasás tus pesos a dólar MEP (IOL usó $1.649,45). Si el dólar baja de $1.646,70, te hubiera convenido quedarte en pesos.",
+          "Las comisiones son estimadas: 0.5% al comprar y otro tanto al vender, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ."
+        ],
+        "explanation": "Pasás tus $2.000.000,00 a dólar MEP y comprás el bono AL30D del Tesoro, que paga en dólares. Rinde 15,7% anual en dólares: si su precio no cambia, en 30 días lo vendés y te quedan US$1.214,55, neto de comisiones y antes de impuestos. Te conviene si al final del plazo el dólar está por encima de $1.646,70. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.647. Te deja $23.046 menos que la caución, antes de impuestos.",
+        "breakevenMep": 1646.7,
+        "order": {
+          "type": "order",
+          "symbol": "AL30D",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1206.15,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-49e4c110"
+      },
+      {
+        "id": "opt-bono-ars-x29e7",
+        "kind": "bono_ars",
+        "instrument": "X29E7",
+        "title": "Bono CER que vence el 29/01/2027",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 46,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1993791.95
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": -6208.05
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 9950.25
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Vence en 46 días, 16 más de lo que pediste. Si necesitás la plata antes, tenés que venderlo al precio del día.",
+          "Riesgo soberano en pesos: depende de que el Tesoro pague.",
+          "Ajusta por inflación (CER): lo que mostramos usa el CER de hoy; si la inflación es baja, ganás poco.",
+          "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ."
+        ],
+        "explanation": "Comprás el bono X29E7 del Tesoro, que ajusta por inflación (CER). Si lo tenés hasta que vence (29/01/2027, en 46 días), por tus $2.000.000 cobrás al menos $1.993.792 con el CER de hoy, más lo que suba la inflación hasta ese día. Es neto de una comisión estimada de $9.950 y antes de impuestos. Rinde 0,8% anual por encima de la inflación. Te deja $39.249 menos que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "X29E7",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 2000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-49e4c110"
       },
       {
         "id": "opt-mep",
@@ -102,25 +184,25 @@
         "termDays": 30,
         "finalAmount": {
           "currency": "USD",
-          "amount": 1205.41
+          "amount": 1195.53
         },
         "netResult": {
           "currency": "USD",
-          "amount": 1205.41
+          "amount": 1195.53
         },
         "fees": {
           "currency": "ARS",
-          "amount": 19880.79
+          "amount": 19892.16
         },
         "riskLevel": "medio",
         "risks": [
           "Parking de 1 día: entre comprar el AL30 y vender el AL30D tenés que esperar un día hábil, y en ese día el precio de los bonos puede moverse.",
-          "Si el dólar MEP baja de $1.659,16, te hubiera convenido quedarte en pesos.",
+          "Si el dólar MEP baja de $1.672,84, te hubiera convenido quedarte en pesos.",
           "Para operar dólar MEP IOL pide firmar una declaración jurada (DDJJ). Sin firmarla no puede calcular el costo exacto.",
           "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de AL30 y AL30D. El costo exacto se confirma después de firmar la DDJJ."
         ],
-        "explanation": "Comprás 2.362 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $2.000.000,00 te quedan US$1.205,41, neto de comisiones y antes de impuestos: un dólar de $1.659,16. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. En pesos lo comparamos con el dólar MEP de hoy ($1.639): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.659. Te deja $56.832 menos que la caución, antes de impuestos.",
-        "breakevenMep": 1659.16,
+        "explanation": "Comprás 2.344 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $2.000.000,00 te quedan US$1.195,53, neto de comisiones y antes de impuestos: un dólar de $1.672,84. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.673. Te deja $54.523 menos que la caución, antes de impuestos.",
+        "breakevenMep": 1672.84,
         "order": {
           "type": "order",
           "symbol": "AL30",
@@ -129,11 +211,52 @@
           "amount": 2000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-8f7cae2f"
+        "traceId": "trace-49e4c110"
+      },
+      {
+        "id": "opt-ccl",
+        "kind": "mep",
+        "instrument": "CCL GD30 → GD30C",
+        "title": "Pasar a dólar CCL (cable)",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 1090.59
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 1090.59
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 19831.17
+        },
+        "riskLevel": "medio",
+        "risks": [
+          "Parking de 1 día: entre comprar el GD30 y vender el GD30C tenés que esperar un día hábil, y en ese día el precio puede moverse.",
+          "Si el dólar baja de $1.833,24, te hubiera convenido quedarte en pesos.",
+          "Los dólares cable quedan en una cuenta del exterior: sirven para mandar afuera, pero suelen valer más caros que el MEP.",
+          "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de bonos. IOL pide firmar una DDJJ y confirma el costo exacto después."
+        ],
+        "explanation": "Comprás 2.308 nominales del bono GD30 en pesos y, después de un día hábil, los vendés como GD30C en dólares cable (CCL de hoy: $1.803,60). Con $2.000.000,00 te quedan US$1.090,59, neto de comisiones y antes de impuestos: un dólar de $1.833,24. Te conviene si al final del plazo el dólar está por encima de ese valor. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.833. Te deja $228.191 menos que la caución, antes de impuestos.",
+        "breakevenMep": 1833.24,
+        "order": {
+          "type": "order",
+          "symbol": "GD30",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 2000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-49e4c110"
       }
     ],
-    "mep": 1639.45,
-    "asOf": "2026-12-12T18:17:24.544Z",
-    "traceId": "trace-8f7cae2f"
+    "mep": 1654.93,
+    "asOf": "2026-12-12T18:48:52.288Z",
+    "traceId": "trace-49e4c110"
   }
 }

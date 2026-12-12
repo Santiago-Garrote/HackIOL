@@ -30,7 +30,7 @@ describe("demo en MCP_MODE=fixture (grabada en vivo con scripts/record-demo.ts)"
         response: RecommendResponse;
       };
       expect(recorded.request).toEqual(request);
-      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(["caucion", "lecap", "mep"]);
+      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(["bono_ars", "bono_usd", "caucion", "lecap", "mep", "mep"]);
 
       const replay = await recommend(request, fixtures);
       expect(stable(replay)).toEqual(stable(recorded.response));

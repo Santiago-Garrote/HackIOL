@@ -1,0 +1,109 @@
+{
+  "ticker": "AL30D",
+  "instrument_type": "BOND",
+  "payment_currency": "USD",
+  "applied_exchange_rate": 1649.449569198007,
+  "price_source": "MARKET",
+  "settlement_date": "2026-12-14T00:00:00-03:00",
+  "maturity_date": "2030-07-09T00:00:00",
+  "calculation_date": "2026-12-12T15:48:51.446267-03:00",
+  "amount_invested": 302.788,
+  "amount_invested_ars": 499433.5361583262,
+  "clean_price_per100": 51.114666666666665,
+  "dirty_price_per100": 51.32,
+  "nominals": 590,
+  "tir": 0.15658993515196715,
+  "tem": 0.012028698432081653,
+  "annual_nominal_rate": 0.15089742679837448,
+  "macaulay_duration": 1.6273961393632361,
+  "modified_duration": 1.407064068173314,
+  "duration": 0,
+  "parity": 0.7993105453337209,
+  "current_yield": 0.009405040270200051,
+  "accrued_interest": 0.20533333333333334,
+  "technical_value": 64.20533333333333,
+  "residual_value": 64,
+  "total_to_collect": 388.928,
+  "total_interest": 11.328,
+  "total_amortization": 377.6,
+  "gain": 86.13999999999999,
+  "gain_pct": 0.28448947778643796,
+  "next_payment": {
+    "date": "2027-01-11T00:00:00",
+    "amount": 48.61600000000001
+  },
+  "cash_flows": [
+    {
+      "period_number": 1,
+      "date": "2027-01-11T00:00:00",
+      "opening_balance": 377.6,
+      "interest": 1.416,
+      "amortization": 47.2,
+      "cash_flow": 48.61600000000001,
+      "residual_balance": 330.40000000000003
+    },
+    {
+      "period_number": 2,
+      "date": "2027-07-12T00:00:00",
+      "opening_balance": 330.40000000000003,
+      "interest": 1.239,
+      "amortization": 47.2,
+      "cash_flow": 48.43900000000001,
+      "residual_balance": 283.20000000000005
+    },
+    {
+      "period_number": 3,
+      "date": "2028-01-10T00:00:00",
+      "opening_balance": 283.20000000000005,
+      "interest": 2.478,
+      "amortization": 47.2,
+      "cash_flow": 49.678000000000004,
+      "residual_balance": 236
+    },
+    {
+      "period_number": 4,
+      "date": "2028-07-10T00:00:00",
+      "opening_balance": 236,
+      "interest": 2.065,
+      "amortization": 47.2,
+      "cash_flow": 49.265,
+      "residual_balance": 188.8
+    },
+    {
+      "period_number": 5,
+      "date": "2029-01-10T00:00:00",
+      "opening_balance": 188.8,
+      "interest": 1.652,
+      "amortization": 47.2,
+      "cash_flow": 48.852,
+      "residual_balance": 141.60000000000002
+    },
+    {
+      "period_number": 6,
+      "date": "2029-07-09T00:00:00",
+      "opening_balance": 141.60000000000002,
+      "interest": 1.239,
+      "amortization": 47.2,
+      "cash_flow": 48.43900000000001,
+      "residual_balance": 94.4
+    },
+    {
+      "period_number": 7,
+      "date": "2030-01-09T00:00:00",
+      "opening_balance": 94.4,
+      "interest": 0.826,
+      "amortization": 47.2,
+      "cash_flow": 48.026,
+      "residual_balance": 47.2
+    },
+    {
+      "period_number": 8,
+      "date": "2030-07-09T00:00:00",
+      "opening_balance": 47.2,
+      "interest": 0.413,
+      "amortization": 47.2,
+      "cash_flow": 47.61299999999999,
+      "residual_balance": 0
+    }
+  ]
+}
