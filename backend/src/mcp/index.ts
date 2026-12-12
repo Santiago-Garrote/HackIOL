@@ -1,14 +1,17 @@
 import { loadConfig, type McpMode } from "../config.js";
 import { FixtureMcpClient } from "./fixture-client.js";
+import { LiveMcpClient } from "./live-client.js";
 import type { McpClient } from "./types.js";
 
 export type { McpClient } from "./types.js";
 
-/** Elige el cliente MCP según `MCP_MODE` (`fixture` por defecto, o `live`). */
+let live: LiveMcpClient | undefined;
+
+/**
+ * Elige el cliente MCP según `MCP_MODE` (`fixture` por defecto, o `live`).
+ * `live` usa el token de `npm run login` y comparte una sola conexión por proceso.
+ */
 export function getMcpClient(mode: McpMode = loadConfig().mcpMode): McpClient {
-  if (mode === "live") {
-    // TODO(#17): devolver el cliente de `live-client.ts` cuando la sesión de OAuth/MCP lo deje.
-    throw new Error("MCP_MODE=live todavía no está implementado (#16/#17). Usá MCP_MODE=fixture.");
-  }
+  if (mode === "live") return (live ??= new LiveMcpClient());
   return new FixtureMcpClient();
 }
