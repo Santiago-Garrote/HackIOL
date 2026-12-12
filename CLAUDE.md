@@ -8,6 +8,7 @@ Read the relevant file when a task needs it. Don't guess.
 
 | When you need… | Read |
 |----------------|------|
+| What we're building: the three modules (Predictor, Recomendador, Auto inversor), their scope and principles | `PRODUCT.md` |
 | IOL MCP tools, params, access modes, validate → execute flow, DDJJ flow | `docs/info/mcp.md` |
 | How the simulator works, account setup | `docs/info/simulator.md` |
 | Timeline, code freeze, demo time | `docs/info/schedule.md` |
