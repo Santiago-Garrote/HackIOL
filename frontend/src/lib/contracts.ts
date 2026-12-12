@@ -85,6 +85,19 @@ export interface RecommendRequest {
   profile: Profile;
   /** Traza de donde viene el pedido (por ejemplo, el stress test que lo motivó). La nueva traza la enlaza (#87). */
   fromTraceId?: string;
+  /**
+   * Contexto de riesgo que manda el Stress test (#82, #84): el análogo histórico
+   * elegido y el shock por tipo de instrumento en ese análogo, decimal (-0.47 = -47%).
+   * Con `noPrecedent` en `true` el Recomendador lo aclara pero no cambia el orden.
+   */
+  riskContext?: RiskContext;
+}
+
+export interface RiskContext {
+  analogId: string;
+  analogName: string;
+  noPrecedent: boolean;
+  shocks: Partial<Record<InstrumentKind, number>>;
 }
 
 export interface RecommendResponse {
