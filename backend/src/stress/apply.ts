@@ -1,6 +1,8 @@
 import type { Money, Option, PositionImpact } from "../contracts.js";
 import type { McpClient } from "../mcp/types.js";
 import type { Crisis } from "./crises.js";
+import type { WebSearchOptions } from "../ai/web-search.js";
+import { resolveAssetClass, type AssetClassResolution } from "./classify-asset.js";
 import { ASSET_CLASS_LABEL, assetClassOf, type AssetClass } from "./proxies.js";
 import { computeDollarShock, computeShock, type DollarShock, type ToolCall } from "./shocks.js";
 
@@ -13,6 +15,16 @@ export interface StressTarget {
   value: number;
   /** true si la posición gana con la suba del dólar (dólar MEP). */
   dollar?: boolean;
+  /**
+   * `type` de IOL. Si está, `applyShocks` resuelve la clase con IOL → internet → tabla fija
+   * (`resolveAssetClass`) y `assetClass` queda como valor inicial.
+   */
+  iolType?: string;
+}
+
+/** De dónde salió la clase de cada activo; va a la traza. */
+export interface ClassOrigin extends AssetClassResolution {
+  symbol: string;
 }
 
 export interface ApplyResult {
@@ -22,8 +34,15 @@ export interface ApplyResult {
   /** Lo que no se pudo medir o se midió con supuestos; va a la traza. */
   notes: string[];
   /** Proxies usados: `{ symbol, proxy }`; va al paso `alternatives` de la traza. */
-  proxies: Array<{ symbol: string; proxy: string }>;
+  proxies: Array<{ symbol: string; proxy: string; source?: "fija" | "internet"; citations?: Array<{ url: string; title?: string }> }>;
   dollar: DollarShock | null;
+  /** Clase de cada activo y su origen: IOL (`get_asset_info`), internet (con URLs) o lista fija. */
+  classes: ClassOrigin[];
+}
+
+export interface ApplyOptions {
+  /** Opciones de la búsqueda web (clase y proxies). Sin `ANTHROPIC_API_KEY` no se busca. */
+  web?: WebSearchOptions & { noWeb?: boolean };
 }
 
 interface IolPosition {
@@ -47,6 +66,7 @@ export async function portfolioTargets(mcp: McpClient, log?: ToolCall[]): Promis
       label: p.asset.symbol,
       symbol: p.asset.symbol,
       assetClass: assetClassOf(p.asset.symbol, p.asset.type),
+      iolType: p.asset.type,
       value,
     };
   });
@@ -63,7 +83,13 @@ export function optionTargets(options: Option[]): StressTarget[] {
       case "bono_usd":
         return { label: o.title, symbol, assetClass: "bono_usd", value };
       case "accion":
-        return { label: o.title, symbol, assetClass: assetClassOf(symbol ?? "", "ACCIONES"), value };
+        return {
+          label: o.title,
+          symbol,
+          assetClass: assetClassOf(symbol ?? "", "ACCIONES"),
+          ...(symbol ? { iolType: "ACCIONES" } : {}),
+          value,
+        };
       case "cedear":
         return { label: o.title, symbol, assetClass: "cedear", value };
       default:
@@ -83,9 +109,19 @@ export async function applyShocks(
   crisis: Crisis,
   targets: StressTarget[],
   log?: ToolCall[],
+  opts: ApplyOptions = {},
 ): Promise<ApplyResult> {
   const notes: string[] = [];
   const proxies: ApplyResult["proxies"] = [];
+  const classes: ClassOrigin[] = [];
+  targets = await Promise.all(
+    targets.map(async (t) => {
+      if (!t.symbol || t.iolType === undefined || t.dollar) return t;
+      const r = await resolveAssetClass(mcp, t.symbol, t.iolType, { ...opts.web, log });
+      classes.push({ symbol: t.symbol, ...r });
+      return { ...t, assetClass: r.assetClass };
+    }),
+  );
   const impacts: PositionImpact[] = [];
   let dollar: DollarShock | null | undefined;
   const getDollar = async () => (dollar === undefined ? (dollar = await computeDollarShock(mcp, crisis, log)) : dollar);
@@ -129,12 +165,18 @@ export async function applyShocks(
       continue;
     }
 
-    const shock = t.symbol ? await computeShock(mcp, t.symbol, crisis, t.assetClass, log) : null;
+    const shock = t.symbol ? await computeShock(mcp, t.symbol, crisis, t.assetClass, log, { web: opts.web }) : null;
     if (!shock) {
       notes.push(`${t.label}: ni el activo ni sus proxies tienen precios en ${crisis.name}; no se estresa`);
       continue;
     }
-    if (shock.proxy) proxies.push({ symbol: shock.proxy, proxy: shock.symbolUsed });
+    if (shock.proxy)
+      proxies.push({
+        symbol: shock.proxy,
+        proxy: shock.symbolUsed,
+        ...(shock.proxySource === "internet" ? { source: "internet" as const } : {}),
+        ...(shock.citations?.length ? { citations: shock.citations } : {}),
+      });
     impacts.push({
       label: shock.proxy ? `${t.label} (proxy: ${shock.symbolUsed})` : t.label,
       ...(t.symbol ? { symbol: t.symbol } : {}),
@@ -154,5 +196,6 @@ export async function applyShocks(
     notes,
     proxies,
     dollar: dollar ?? null,
+    classes,
   };
 }

@@ -95,6 +95,8 @@ export function stressRoutes(deps: RouteDeps) {
       window: crisis.window,
       calls,
       ...(result.dollar ? { dollar: result.dollar } : {}),
+      // De dónde salió la clase de cada activo: IOL (get_asset_info), internet (con URLs) o lista fija.
+      assetClasses: result.classes,
     });
     if (result.proxies.length || result.notes.length) {
       addStep(
