@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { ExecutionCost, Option, OrderState } from "@/lib/contracts";
+import type { ExecutionCost, Option } from "@/lib/contracts";
 import { formatMoney } from "@/lib/format";
-import { Badge, Button, ErrorNote, Spinner } from "@/components/ui";
+import { Button, ErrorNote, Spinner } from "@/components/ui";
 import { Disclaimer } from "@/components/Disclaimer";
+import { OrderProgress } from "./OrderProgress";
 import type { ExecuteFlow, Validation } from "./useExecuteFlow";
 
 /**
@@ -160,28 +161,15 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
         />
       );
 
-    case "done": {
-      const { result } = phase;
+    case "done":
       return (
         <>
-          <div role="status" className="rounded-2xl bg-gain-soft px-5 py-4">
-            <p className="font-bold text-gain">Listo, la orden quedó enviada.</p>
-            <p className="mt-1 text-sm text-ink">IOL la está procesando. Podés seguirla con este número.</p>
-          </div>
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-            <dt className="text-muted">Número de orden</dt>
-            <dd className="font-mono font-semibold break-all">{result.orderId}</dd>
-            <dt className="text-muted">Estado</dt>
-            <dd>
-              <OrderStateBadge state={result.status.state} />
-            </dd>
-          </dl>
+          <OrderProgress result={phase.result} />
           <Footer>
             <Button onClick={onClose}>Cerrar</Button>
           </Footer>
         </>
       );
-    }
 
     case "blocked":
       return (
@@ -349,17 +337,4 @@ export function RiskList({ risks }: { risks: string[] }) {
       </ul>
     </section>
   );
-}
-
-const ORDER_STATE: Record<OrderState, { label: string; tone: "info" | "gain" | "loss" | "neutral" }> = {
-  pending: { label: "Pendiente", tone: "info" },
-  partially_filled: { label: "Ejecutada en parte", tone: "info" },
-  filled: { label: "Ejecutada", tone: "gain" },
-  cancelled: { label: "Cancelada", tone: "neutral" },
-  rejected: { label: "Rechazada", tone: "loss" },
-};
-
-export function OrderStateBadge({ state }: { state: OrderState }) {
-  const { label, tone } = ORDER_STATE[state];
-  return <Badge tone={tone}>{label}</Badge>;
 }
