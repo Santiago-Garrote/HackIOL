@@ -98,6 +98,8 @@ export interface RecommendResponse {
   mep: number;
   asOf: string;
   traceId: string;
+  /** Ids de `options` que le sirven a cada perfil, en orden de ranking. Opcional: el frontend puede usarlo para agrupar. */
+  groups?: Record<Profile, string[]>;
 }
 
 // ---------- Stress test ----------

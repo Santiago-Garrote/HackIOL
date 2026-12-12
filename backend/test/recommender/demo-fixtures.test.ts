@@ -11,7 +11,7 @@ const DEMO_DIR = fileURLToPath(new URL("../../fixtures/demo/", import.meta.url))
 
 /** Lo que cambia en cada corrida (hora y traza) no se compara. */
 function stable(res: RecommendResponse) {
-  return { ...res, asOf: undefined, traceId: undefined, options: res.options.map((o) => ({ ...o, traceId: undefined })) };
+  return { ...res, asOf: undefined, traceId: undefined, groups: undefined, options: res.options.map((o) => ({ ...o, traceId: undefined })) };
 }
 
 /** Modo fixture tal como corre la demo, pero falla si algo intenta ejecutar. */

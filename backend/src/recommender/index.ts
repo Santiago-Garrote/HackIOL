@@ -4,6 +4,7 @@ import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
 import { applyAdjustments } from "./adjustments.js";
+import { groupByProfile } from "./groups.js";
 import { buildCaucionOption } from "./options/caucion.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
@@ -66,7 +67,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
 
-  return { intent, options, mep, asOf, traceId };
+  return { intent, options, mep, asOf, traceId, groups: groupByProfile(options) };
 }
 
 function traceAlternatives(traceId: string, built: Array<Option | null>, ranked: Option[], mep: number): void {
