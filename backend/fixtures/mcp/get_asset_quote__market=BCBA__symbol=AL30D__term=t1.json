@@ -2,7 +2,7 @@
   "trade": {
     "lot_price": {
       "currency": "USD",
-      "value": 51.39
+      "value": 51.37
     },
     "opening_lot_price": {
       "currency": "USD",
@@ -14,85 +14,85 @@
     },
     "maximum": {
       "currency": "USD",
-      "value": 51.45
+      "value": 51.47
     },
     "minimum": {
       "currency": "USD",
       "value": 51.17
     },
-    "variation": 1.1614,
-    "total_nominal_volume": 961548,
+    "variation": 1.122,
+    "total_nominal_volume": 1175865,
     "cash_volume": {
       "currency": "USD",
-      "value": 493460.39
+      "value": 603467.9
     },
-    "timestamp": "2026-12-12T15:17:19.363000-03:00",
+    "timestamp": "2026-12-12T15:47:36.546000-03:00",
     "units_per_lot": 100
   },
   "bids": [
     {
       "side": "BID",
-      "price": 51.29,
-      "size": 6800,
+      "price": 51.26,
+      "size": 3400,
       "position": 1
     },
     {
       "side": "BID",
-      "price": 51.24,
-      "size": 5700,
+      "price": 51.21,
+      "size": 11700,
       "position": 2
     },
     {
       "side": "BID",
-      "price": 51.19,
-      "size": 19400,
+      "price": 51.16,
+      "size": 7700,
       "position": 3
     },
     {
       "side": "BID",
-      "price": 51.13,
-      "size": 16800,
+      "price": 51.11,
+      "size": 12300,
       "position": 4
     },
     {
       "side": "BID",
-      "price": 51.08,
-      "size": 13300,
+      "price": 51.06,
+      "size": 35600,
       "position": 5
     }
   ],
   "asks": [
     {
       "side": "OFFER",
-      "price": 51.39,
-      "size": 3600,
+      "price": 51.37,
+      "size": 6300,
       "position": 1
     },
     {
       "side": "OFFER",
-      "price": 51.44,
-      "size": 9800,
+      "price": 51.42,
+      "size": 11200,
       "position": 2
     },
     {
       "side": "OFFER",
-      "price": 51.49,
-      "size": 18300,
+      "price": 51.47,
+      "size": 16400,
       "position": 3
     },
     {
       "side": "OFFER",
-      "price": 51.55,
-      "size": 10300,
+      "price": 51.52,
+      "size": 11200,
       "position": 4
     },
     {
       "side": "OFFER",
-      "price": 51.6,
-      "size": 32100,
+      "price": 51.57,
+      "size": 37100,
       "position": 5
     }
   ],
   "units_per_lot": 100,
-  "unit_price": 0.5139
+  "unit_price": 0.5136999999999999
 }
