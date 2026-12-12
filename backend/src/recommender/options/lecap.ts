@@ -110,7 +110,7 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
         .map((p) => ({ ticker: p.ticker, days: p.days, tir: p.tir })),
     });
     if (!point) {
-      addStep(traceId, "reasoning", `Ninguna LECAP vence cerca de ${termDays} días: no se ofrece`, {
+      addStep(traceId, "alternatives", `LECAP descartada: ninguna vence cerca de ${termDays} días`, {
         termDays,
         toleranceDays: toleranceDays(termDays),
       });
@@ -124,7 +124,10 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
         currency: "ARS",
       }),
     );
-    if (sim.payment_currency !== "ARS" || !(sim.total_to_collect > 0)) return null;
+    if (sim.payment_currency !== "ARS" || !(sim.total_to_collect > 0)) {
+      addStep(traceId, "alternatives", `LECAP descartada: la simulación de ${point.ticker} no paga en pesos`, sim);
+      return null;
+    }
     addStep(traceId, "data", `Simulación de IOL: ${point.ticker} por ${pesos(amount.amount)}`, sim);
 
     const order = {
@@ -175,7 +178,7 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
       (tna !== undefined ? `, una TNA de ${percent(tna)}` : "") +
       `, neto de una comisión estimada de ${pesos(fees)} y antes de impuestos.`;
 
-    addStep(traceId, "decision", `${name} ${point.ticker}: vence el ${maturity}, el más cerca de ${termDays} días`, {
+    addStep(traceId, "reasoning", `${name} ${point.ticker}: vence el ${maturity}, el más cerca de ${termDays} días`, {
       ticker: point.ticker,
       days,
       termDays,
@@ -205,7 +208,7 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
       traceId,
     };
   } catch (err) {
-    addStep(traceId, "reasoning", "No se pudo armar la opción LECAP", {
+    addStep(traceId, "alternatives", "LECAP descartada: no se pudo armar la opción", {
       error: err instanceof Error ? err.message : String(err),
     });
     return null;
