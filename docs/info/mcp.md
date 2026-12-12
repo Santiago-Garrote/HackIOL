@@ -89,3 +89,10 @@ Tool descriptions mention `validate_multiple_orders` and `get_trigger_availabili
 - `get_asset_info` works for FCIs (type "Fondo Común de Inversión", term T0, no USD/cable pairs).
 
 Decision for M2-R1: yield for money-market FCIs can be computed from `get_price_history`, with a per-fund fallback when bars are empty. Only the `plazo_fijo_pesos` funds were checked.
+
+## Caución history and minimums (M0-B11, checked live 2026-12-12)
+
+- **No caución history.** There is no historical caución rate tool. `get_caucion_rates` / `get_caucion_rate` only return current rates. `get_activities` (queried 2026-01-01 to 2026-12-12) shows only today's account setup (deposits of AR$ 10,000,000 and US$ 10,000) and today's trades, with no cauciones. Any rate history has to be recorded by us over time.
+- **Caución minimums** (`min_amount`, in the caución's currency): colocadora ARS 100,000 (1, 2, 3 and 7 days); colocadora USD (MEP) 100; tomadora ARS 1,000. Current rates: ARS colocadora about 20% (19.9 to 20.1), USD colocadora about 1%, ARS tomadora about 20 to 20.1%.
+- `validate_caucion` enforces it: 100,000 ARS at 1 day returns `valid: true` with a `validation_id`; 99,999 returns `valid: false`, "El Monto mín. permitido para este plazo es: AR$100,000.00." So AR$ 100k is exactly the colocadora minimum.
+- **Instrument minimums at AR$ 100,000** (`validate_order`, market order, t1, by `amount`): GGAL validates (one unit costs about 4,977, so the amount only needs to cover one unit; GGAL at AR$ 1,000 is rejected with "El monto no alcanza para comprar una unidad a 4976.73"). Bonds/letras (S29E7, AL30) return `requires_ddjj`, so they need the DDJJ flow before they validate. No other per-instrument minimum showed up.
