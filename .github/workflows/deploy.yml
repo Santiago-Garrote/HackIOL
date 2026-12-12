@@ -1,0 +1,105 @@
+name: Deploy
+
+# One-click deploy (M4-D1): Actions -> Deploy -> Run workflow. Runs the same
+# `nix run .#deploy` as on a laptop: bootstrap state, build + push images to
+# ACR with Podman, terraform apply, print the URL.
+#
+# The branch picked in "Use workflow from" is what gets built (main = last release).
+# image_tag is the tag in ACR. Empty (default) = short commit SHA, like a local
+# deploy, so every deploy gets a new Container Apps revision. GHCR's milestone
+# tags (m1, m2...) are not reused: the frontend image bakes the backend URL in at
+# build time, so deploy.sh builds its own images against the deployed backend.
+# To roll back, set image_tag to a tag already in ACR and untick "build".
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag in ACR (empty = short commit SHA of the chosen branch)'
+        required: false
+        default: ''
+        type: string
+      build:
+        description: 'Build and push images (untick to redeploy an existing tag)'
+        required: false
+        default: true
+        type: boolean
+
+# Never two deploys at once: they share the Terraform state.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+      packages: read
+    env:
+      # Terraform (provider and azurerm backend) authenticates with the same OIDC identity.
+      ARM_USE_OIDC: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check inputs
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          INPUT_BUILD: ${{ inputs.build }}
+        run: |
+          tag="${INPUT_TAG,,}"
+          if [ -n "$tag" ] && ! printf '%s' "$tag" | grep -qE '^[a-z0-9][a-z0-9._-]{0,127}$'; then
+            echo "::error::Invalid image tag: '$tag'"
+            exit 1
+          fi
+          if [ "$INPUT_BUILD" != true ] && [ -z "$tag" ]; then
+            echo "::error::Without build, image_tag must name a tag already in ACR."
+            exit 1
+          fi
+          {
+            echo "IMAGE_TAG=$tag"
+            if [ "$INPUT_BUILD" != true ]; then echo "SKIP_BUILD=1"; fi
+          } >> "$GITHUB_ENV"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Age key for sops
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          if [ -z "$SOPS_AGE_KEY" ]; then
+            echo "::error::Missing the SOPS_AGE_KEY secret (see README, Deploy con un botón)."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SOPS_AGE_KEY" > "$RUNNER_TEMP/age.txt"
+          echo "SOPS_AGE_KEY_FILE=$RUNNER_TEMP/age.txt" >> "$GITHUB_ENV"
+
+      - name: nix run .#deploy
+        run: |
+          set -o pipefail
+          nix run .#deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE '^Deployed: .*' "$RUNNER_TEMP/deploy.log" | tail -1 | cut -d' ' -f2-)
+          tag="${IMAGE_TAG:-$(git rev-parse --short HEAD)}"
+          {
+            echo "### Deploy"
+            echo "- Ref: \`$GITHUB_REF_NAME\` (\`${GITHUB_SHA::7}\`)"
+            echo "- Image tag: \`$tag\`"
+            echo "- URL: ${url:-not reported}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$url" ]; then echo "::notice title=Deployed::$url"; fi
+
+      - name: Remove age key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age.txt"
