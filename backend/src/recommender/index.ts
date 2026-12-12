@@ -3,6 +3,7 @@ import { HttpError } from "../http-error.js";
 import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
+import { applyAdjustments } from "./adjustments.js";
 import { buildCaucionOption } from "./options/caucion.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
@@ -60,7 +61,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const options = rankOptions(usable, { profile: req.profile, mep });
+  const options = rankOptions(applyAdjustments(usable, { mep }), { profile: req.profile, mep });
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
