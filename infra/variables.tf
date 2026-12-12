@@ -1,5 +1,5 @@
 variable "location" {
-  description = "Azure region. Must allow Container Apps on the Students subscription (see M0-B20)."
+  description = "Azure region. Allowed by the subscription policy (eastus2, northcentralus, southcentralus, mexicocentral, southafricanorth), all of which support Container Apps."
   type        = string
   default     = "eastus2"
 }

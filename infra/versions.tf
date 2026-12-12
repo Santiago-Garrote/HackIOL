@@ -19,5 +19,7 @@ terraform {
 
 provider "azurerm" {
   features {}
+  # Students subscriptions start with these unregistered; let Terraform register them.
+  resource_providers_to_register = ["Microsoft.App", "Microsoft.ContainerRegistry"]
   # ARM_SUBSCRIPTION_ID is exported by deploy.sh from `az account show`.
 }
