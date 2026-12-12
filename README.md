@@ -1,6 +1,6 @@
 # HackIOL
 
-Hackathon project for HackaIOL (2026-12-12). Competition rules, schedule, judging and IOL MCP reference: [docs/info](docs/info/index.md).
+Hackathon project for HackaIOL (2026-12-12). Competition rules, schedule, judging and IOL MCP reference: [docs](docs/index.md).
 
 ## Team
 
