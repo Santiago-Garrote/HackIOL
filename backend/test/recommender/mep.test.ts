@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
+import { unitFixtures } from "../unit-fixtures.js";
 import type { McpClient } from "../../src/mcp/types.js";
 import { MEP_FEE_RATE, buildMepOption, getMepRate } from "../../src/recommender/options/mep.js";
 import { getTrace, startTrace } from "../../src/traces/store.js";
@@ -9,7 +10,7 @@ const intent = { amount: { currency: "ARS" as const, amount: 1_000_000 }, termDa
 /** Fixtures reales, pero falla si alguien intenta ejecutar o aceptar una DDJJ. */
 class GuardedClient implements McpClient {
   calls: string[] = [];
-  constructor(private readonly inner: McpClient = new FixtureMcpClient()) {}
+  constructor(private readonly inner: McpClient = unitFixtures()) {}
   async callTool<T>(name: string, args?: Record<string, unknown>): Promise<T> {
     this.calls.push(name);
     if (name === "accept_ddjj" || name.startsWith("place_")) throw new Error(`El Recomendador llamó a ${name}`);
@@ -20,7 +21,7 @@ class GuardedClient implements McpClient {
 describe("getMepRate", () => {
   it("divide AL30 por AL30D (fixtures del 12/12/2026)", async () => {
     // 84.953,43 / 51,33
-    expect(await getMepRate(new FixtureMcpClient())).toBeCloseTo(1655.04, 2);
+    expect(await getMepRate(unitFixtures())).toBeCloseTo(1655.04, 2);
   });
 });
 
@@ -64,7 +65,7 @@ describe("buildMepOption", () => {
   });
 
   it("si validate_order valida, no menciona la DDJJ", async () => {
-    const fixtures = new FixtureMcpClient();
+    const fixtures = unitFixtures();
     const mcp = new GuardedClient({
       callTool: async <T>(name: string, args?: Record<string, unknown>) =>
         name === "validate_order"

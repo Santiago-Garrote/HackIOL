@@ -1,1 +1,98 @@
-{"trade":{"lot_price":{"currency":"ARS","value":84953.43},"opening_lot_price":{"currency":"ARS","value":84250},"previous_close_lot_price":{"currency":"ARS","value":84250},"maximum":{"currency":"ARS","value":85283.76},"minimum":{"currency":"ARS","value":83618.2},"variation":0.8349,"total_nominal_volume":869132,"cash_volume":{"currency":"ARS","value":733478885.74},"timestamp":"2026-12-12T14:49:27.945000-03:00","units_per_lot":100},"bids":[{"side":"BID","price":84873.95,"size":6300,"position":1},{"side":"BID","price":84789,"size":11400,"position":2},{"side":"BID","price":84704.04,"size":19800,"position":3},{"side":"BID","price":84619.08,"size":28000,"position":4},{"side":"BID","price":84534.12,"size":32500,"position":5}],"asks":[{"side":"OFFER","price":85043.87,"size":5300,"position":1},{"side":"OFFER","price":85128.83,"size":14300,"position":2},{"side":"OFFER","price":85213.79,"size":8700,"position":3},{"side":"OFFER","price":85298.75,"size":17600,"position":4},{"side":"OFFER","price":85383.71,"size":23100,"position":5}],"units_per_lot":100,"unit_price":849.5342999999999}
+{
+  "trade": {
+    "lot_price": {
+      "currency": "ARS",
+      "value": 84251.26
+    },
+    "opening_lot_price": {
+      "currency": "ARS",
+      "value": 84250
+    },
+    "previous_close_lot_price": {
+      "currency": "ARS",
+      "value": 84250
+    },
+    "maximum": {
+      "currency": "ARS",
+      "value": 85460.11
+    },
+    "minimum": {
+      "currency": "ARS",
+      "value": 83618.2
+    },
+    "variation": 0.0015,
+    "total_nominal_volume": 1026932,
+    "cash_volume": {
+      "currency": "ARS",
+      "value": 867181789.6
+    },
+    "timestamp": "2026-12-12T15:17:19.363000-03:00",
+    "units_per_lot": 100
+  },
+  "bids": [
+    {
+      "side": "BID",
+      "price": 84082.93,
+      "size": 3800,
+      "position": 1
+    },
+    {
+      "side": "BID",
+      "price": 83998.76,
+      "size": 10100,
+      "position": 2
+    },
+    {
+      "side": "BID",
+      "price": 83914.59,
+      "size": 9000,
+      "position": 3
+    },
+    {
+      "side": "BID",
+      "price": 83830.43,
+      "size": 20200,
+      "position": 4
+    },
+    {
+      "side": "BID",
+      "price": 83746.26,
+      "size": 20100,
+      "position": 5
+    }
+  ],
+  "asks": [
+    {
+      "side": "OFFER",
+      "price": 84251.26,
+      "size": 6800,
+      "position": 1
+    },
+    {
+      "side": "OFFER",
+      "price": 84335.43,
+      "size": 12000,
+      "position": 2
+    },
+    {
+      "side": "OFFER",
+      "price": 84419.6,
+      "size": 16700,
+      "position": 3
+    },
+    {
+      "side": "OFFER",
+      "price": 84503.76,
+      "size": 28800,
+      "position": 4
+    },
+    {
+      "side": "OFFER",
+      "price": 84587.93,
+      "size": 13300,
+      "position": 5
+    }
+  ],
+  "units_per_lot": 100,
+  "unit_price": 842.5125999999999
+}
