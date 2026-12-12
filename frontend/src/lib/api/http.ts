@@ -50,4 +50,5 @@ export const httpApi: Api = {
   getOrderStatus: (orderId) => call(`/execute/status/${encodeURIComponent(orderId)}`, undefined, "/execute/status/:id"),
   getTrace: (id) => call(`/traces/${encodeURIComponent(id)}`, undefined, "/traces/:id"),
   listTraces: () => call("/traces"),
+  fireRule: (req) => post("/rules/fire", req),
 };

@@ -16,7 +16,7 @@ const FILTERS: { key: Trace["kind"] | "all"; label: string }[] = [
   { key: "execute", label: "Ejecución" },
 ];
 
-const KIND_TONE = { recommend: "info", stress: "warn", execute: "neutral" } as const;
+const KIND_TONE = { recommend: "info", stress: "warn", execute: "neutral", rule: "neutral", module: "neutral" } as const;
 
 /** Todas las decisiones de la sesión, cada una con su traza (#78, #86, #87). */
 export default function TrazasPage() {

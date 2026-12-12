@@ -8,6 +8,8 @@ import type {
   ExecuteValidateResponse,
   OrderStatus,
   RecommendRequest,
+  RuleFireRequest,
+  RuleFireResponse,
   RecommendResponse,
   StressRequest,
   StressResponse,
@@ -28,6 +30,8 @@ export interface Api {
   getTrace(id: string): Promise<Trace>;
   /** Trazas de la sesión, la más nueva primero. Alimenta Trazas y Actividad. */
   listTraces(): Promise<Trace[]>;
+  /** Registra que una regla permanente se activó y devuelve la traza que la cuenta (#93). */
+  fireRule(req: RuleFireRequest): Promise<RuleFireResponse>;
 }
 
 const FORCE_MOCKS = /^(1|true|yes)$/i.test(process.env.NEXT_PUBLIC_USE_MOCKS ?? "");

@@ -26,7 +26,7 @@ const MAIN: Item[] = [
     icon: "shield",
     href: "/recomendador",
     isNew: true,
-    match: ["/recomendador", "/stress", "/reglas", "/trazas", "/traza"],
+    match: ["/recomendador", "/stress", "/reglas", "/modulos", "/trazas", "/traza"],
   },
 ];
 

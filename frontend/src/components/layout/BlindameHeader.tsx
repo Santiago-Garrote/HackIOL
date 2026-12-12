@@ -9,6 +9,7 @@ const TABS = [
   { href: "/recomendador", label: "Recomendador", match: ["/recomendador"] },
   { href: "/stress", label: "Stress test", match: ["/stress"] },
   { href: "/reglas", label: "Reglas", match: ["/reglas"] },
+  { href: "/modulos", label: "Módulos", match: ["/modulos"] },
   { href: "/trazas", label: "Trazas", match: ["/trazas", "/traza"] },
 ];
 
