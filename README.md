@@ -54,3 +54,20 @@ The backend reads `.env` via `env_file`; images never contain secrets. Variables
 | `CORS_ORIGIN` | `http://localhost:3000` | Origin the backend allows. |
 
 The browser calls the backend directly, so `NEXT_PUBLIC_API_URL` uses the host port, not the service name. Between containers the backend is `http://backend:8000`.
+
+## Deploy to Azure
+
+Everything runs on Azure Container Apps (Azure for Students, region `eastus2`) and is managed by Terraform in `infra/`. State lives in a storage account created by `infra/bootstrap.sh`.
+
+```bash
+nix develop
+az login                       # once; the subscription must be "Azure for Students"
+nix run .#deploy               # bootstrap state, build + push images with Podman, terraform apply, print the URL
+scripts/smoke-deployed.sh      # checks health, balance, CORS and the frontend on the deployed URLs
+```
+
+- Needs the sops age key (see Secrets): IOL and Anthropic values go to the backend as Container Apps secrets, never into images.
+- `LOCATION=<region> nix run .#deploy` overrides the region. The subscription policy only allows `eastus2`, `northcentralus`, `southcentralus`, `mexicocentral` and `southafricanorth`.
+- The first apply registers `Microsoft.App` and `Microsoft.ContainerRegistry`.
+- The IOL OAuth token lives in the `token` blob container. Seed it once from your machine: `cd backend && MCP_TOKEN_STORE=azure-blob AZURE_STORAGE_CONNECTION_STRING=<from the portal or terraform> npm run login`.
+- Never create or change Azure resources by hand; change `infra/` and redeploy.
