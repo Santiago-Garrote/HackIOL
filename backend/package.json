@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:contracts": "node tools/check-contracts.mjs",
     "login": "tsx scripts/login.ts",
-    "smoke": "tsx scripts/smoke-balance.ts"
+    "smoke": "tsx scripts/smoke-balance.ts",
+    "record-fixture": "tsx scripts/record-fixture.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
