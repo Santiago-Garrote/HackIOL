@@ -46,7 +46,7 @@ describe("POST /stress (#54, #55)", () => {
     const rec = (await (await post(app, "/recommend", { text: "Tengo $1.000.000 para 30 días", profile: "moderado" })).json()) as RecommendResponse;
     const ids = rec.options.map((o) => o.id);
     expect(ids.length).toBeGreaterThan(0);
-    const res = await post(app, "/stress", { headline: "PASO: sorpresa electoral", profile: "moderado", optionIds: ids });
+    const res = await post(app, "/stress", { headline: "Sorpresa electoral en las PASO: se dispara el riesgo país", profile: "moderado", optionIds: ids });
     expect(res.status).toBe(200);
     const body = (await res.json()) as StressResponse;
     expect(body.impacts.length).toBe(ids.length);
@@ -72,7 +72,7 @@ describe("POST /stress (#54, #55)", () => {
   it("error del MCP → 502", async () => {
     const broken: McpClient = { callTool: async () => { throw new Error("IOL caído"); } };
     const bad = createApp({ config: loadConfig({}), mcp: broken });
-    const res = await post(bad, "/stress", { headline: "Sorpresa en las PASO", profile: "moderado" });
+    const res = await post(bad, "/stress", { headline: "Sorpresa electoral en las PASO: se dispara el riesgo país", profile: "moderado" });
     expect(res.status).toBe(502);
   });
 });
