@@ -10,6 +10,11 @@ Guardá la respuesta tal cual la devuelve la tool, con su envoltorio (`{"result"
 | Archivo | Tool | Origen |
 |---------|------|--------|
 | `get_caucion_rates.json` | `get_caucion_rates` (ARS, colocadora) | Simulador, 12/12/2026 |
+| `get_yield_curve__curve_id=ars-fija-soberana.json` | `get_yield_curve` (Pesos · tasa fija · soberana: LECAP y BONCAP) | Simulador, 12/12/2026 14:49 |
+| `simulate_fixed_income_by_amount__amount=1000000__currency=ARS__ticker=T15E7.json` | `simulate_fixed_income_by_amount` (T15E7, $1.000.000) | Simulador, 12/12/2026 |
+| `simulate_fixed_income_by_amount__amount=500000__currency=ARS__ticker=S16F7.json` | `simulate_fixed_income_by_amount` (S16F7, $500.000) | Simulador, 12/12/2026 |
+| `validate_order__amount=1000000__asset=T15E7__market=BCBA__settlement_term=t1__side=buy__type=market.json` | `validate_order` (compra T15E7 a mercado): pide DDJJ, sin costo | Simulador, 12/12/2026 |
+| `validate_order__amount=500000__asset=S16F7__market=BCBA__settlement_term=t1__side=buy__type=market.json` | `validate_order` (compra S16F7 a mercado): pide DDJJ, sin costo | Simulador, 12/12/2026 |
 | `get_asset_quote__market=BCBA__symbol=AL30__term=t1.json` | `get_asset_quote` (AL30, BCBA, t1) | Simulador, 12/12/2026 14:49 |
 | `get_asset_quote__market=BCBA__symbol=AL30D__term=t1.json` | `get_asset_quote` (AL30D, BCBA, t1) | Simulador, 12/12/2026 14:49 |
 | `validate_order.json` | `validate_order` (compra AL30 a mercado por $1.000.000, t1): `requires_ddjj`. AL30D y S29E7 devolvieron lo mismo | Simulador, 12/12/2026 |
