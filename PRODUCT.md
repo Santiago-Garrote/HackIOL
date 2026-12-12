@@ -87,15 +87,15 @@ Build order: Trigger, Data, Decision, Validation and Outcome first; then Reasoni
 
 ## Build plan
 
-Nothing is cut. We build in order of value, and we demo whatever we reach. First we build a shared base together (M0). Then each dev owns one track, ships a working MVP first, and adds milestones toward the end goal.
+Nothing is cut. We build in order of value, and we demo whatever we reach. First we build a shared base together (M0). Then each dev owns one track, ships a working MVP first, and adds milestones toward the end goal. A Delivery epic (README, code-freeze checklist, pitch) runs in parallel from M1. Every story is a GitHub issue, grouped by milestone and epic.
 
 | | Track 1: Recomendador + backend (@EliseoAlanis) | Track 2: Stress test (@Santiago-Garrote) | Track 3: Auto inversor + app (@Santino2005) |
 |---|---|---|---|
-| **M0 (all three, together)** | Backend MCP client (OAuth once, stored token) | Empty app (frontend + backend Podman images) deployed to Azure Container Apps with Terraform | Shared trace format |
+| **M0 (all three, together)** | Backend MCP client (OAuth once, stored token) | Empty app (frontend + backend Podman images) deployed to Azure Container Apps with one Terraform file and one command (`nix run .#deploy`) | Shared trace format |
 | **M1 (MVP)** | Compares caución, a LECAP or bond, and MEP for an amount and term, net of fees ("antes de impuestos") | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. Profile picker, given to the AI as an instruction. One-button execute: validate → confirm → execute |
 | **M2** | Money-market FCIs (yield from unit-price history). Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Profile policy in code (allow-list checked before `validate_*`). Trace timeline (Trigger, Data, Decision, Validation, Outcome) |
 | **M3** | Taxes in the net. Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation) |
-| **M4** | Shareable playbooks | Market-implied view (options IV, yield curve) | Standing rules, then optional modules |
+| **M4** | Shareable playbooks | Market-implied view (options IV, yield curve) | Deploy button. Standing rules, then optional modules |
 
 ## First-hour checks
 
