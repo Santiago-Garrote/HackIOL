@@ -5,7 +5,7 @@ import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
 import { applyAdjustments } from "./adjustments.js";
 import { groupByProfile } from "./groups.js";
-import { applyTaxes } from "./taxes.js";
+import { applyTaxes, fecha, missingTaxReason } from "./taxes.js";
 import { loadTaxRules, type LoadedTaxRules } from "./tax-rules-source.js";
 import { buildBondArsOption } from "./options/bond-ars.js";
 import { buildBondUsdOption } from "./options/bond-usd.js";
@@ -48,7 +48,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
  * (`tracedMcp`), `alternatives` (comparadas y descartadas con su motivo) y `decision`.
  */
 export interface RecommendDeps {
-  /** De dónde salen las reglas de impuestos (default: internet con fallback a la tabla fija). */
+  /** De dónde salen las reglas de impuestos (default: internet, o la última búsqueda guardada; si no, sin estimar). */
   loadTaxRules?: () => Promise<LoadedTaxRules>;
   /** Comisión por punta (default: la que IOL cobró en las últimas órdenes de la cuenta, o 0,5% fijo). */
   loadFeeRate?: (mcp: McpClient) => Promise<FeeRate>;
@@ -69,7 +69,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
   const fee = await (deps.loadFeeRate ?? loadFeeRate)(tracedMcp(rawMcp, traceId)).catch(() => FIXED_FEE_RATE);
   traceFeeRate(traceId, fee);
   const mcp = tracedMcp(rawMcp, traceId, fee);
-  // Las reglas de impuestos se buscan en paralelo con IOL; si algo falla, queda la tabla fija.
+  // Las reglas de impuestos se buscan en paralelo con IOL; si algo falla, los impuestos quedan sin estimar.
   const taxRulesP = (deps.loadTaxRules ?? (() => loadTaxRules()))().catch(() => null);
   const [mepRate, ...built] = await Promise.all([
     getMepRate(mcp).catch((err: unknown) => {
@@ -87,12 +87,14 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const taxRules = await taxRulesP;
+  const taxRules = (await taxRulesP) ?? null;
   traceTaxRules(traceId, taxRules);
+  // El ranking es siempre antes de impuestos: así una opción con el impuesto sin estimar no le gana
+  // a otra solo porque a la otra sí se le restó.
   const options = applyTaxes(
     rankWithRiskContext(applyAdjustments(usable, { mep }), { profile: req.profile, mep }, req.riskContext, traceId),
     { mep },
-    taxRules?.rules,
+    taxRules ?? { rules: {}, reason: "busqueda-fallo" },
   );
 
   traceAlternatives(traceId, built, options, mep);
@@ -113,15 +115,28 @@ function traceFeeRate(traceId: string, fee: FeeRate): void {
 function traceTaxRules(traceId: string, loaded: LoadedTaxRules | null): void {
   if (loaded?.source === "internet") {
     const urls = loaded.citations.map((c) => c.url);
+    const origin = loaded.persisted ? `guardadas de la búsqueda del ${fecha(loaded.asOf)}` : `buscadas en internet el ${fecha(loaded.asOf)}`;
+    const missing = loaded.missing.length ? `; sin estimar: ${loaded.missing.join(", ")} (la búsqueda no trajo una regla válida)` : "";
     addStep(
       traceId,
       "data",
-      `Reglas de impuestos buscadas en internet (${loaded.fromInternet.join(", ")})${urls.length ? `: ${urls.join(", ")}` : ""}`,
-      { taxRules: { source: "internet", asOf: loaded.asOf, fromInternet: loaded.fromInternet, citations: loaded.citations } },
+      `Reglas de impuestos ${origin} (${loaded.fromInternet.join(", ")})${missing}${urls.length ? `: ${urls.join(", ")}` : ""}`,
+      {
+        taxRules: {
+          source: "internet",
+          persisted: Boolean(loaded.persisted),
+          asOf: loaded.asOf,
+          fromInternet: loaded.fromInternet,
+          missing: loaded.missing,
+          citations: loaded.citations,
+        },
+      },
     );
   } else {
-    addStep(traceId, "data", "Reglas de impuestos: regla fija (Ganancias para persona humana residente)", {
-      taxRules: { source: "fija", asOf: loaded?.asOf ?? now() },
+    const reason = loaded?.reason ?? "busqueda-fallo";
+    const why = missingTaxReason("caucion", { rules: {}, reason });
+    addStep(traceId, "data", `Impuestos sin estimar: ${why}; ninguna opción tiene impuesto restado y el ranking es antes de impuestos`, {
+      taxRules: { source: "ninguna", reason, asOf: loaded?.asOf ?? now() },
     });
   }
 }
@@ -166,7 +181,10 @@ function traceDecision(traceId: string, ranked: Option[], req: RecommendRequest,
     optionId: top.id,
     profile: req.profile,
     netArs: Math.round(topNet * 100) / 100,
-    rule: "Mayor resultado neto en pesos (las opciones en dólares al MEP de hoy); a igual resultado, la de menor riesgo para el perfil.",
+    rule: "Mayor resultado neto en pesos antes de impuestos (las opciones en dólares al MEP de hoy); a igual resultado, la de menor riesgo para el perfil.",
+    taxes: ranked.some((o) => o.risks.some((r) => r.startsWith("Impuestos sin estimar")))
+      ? "Hay opciones con impuestos sin estimar: se comparan todas en bruto (antes de impuestos), así ninguna gana por no tener el impuesto restado."
+      : "Se comparan todas antes de impuestos; el impuesto estimado de cada una está en su explicación.",
     ranking: ranked.map((o) => o.id),
   });
 }
