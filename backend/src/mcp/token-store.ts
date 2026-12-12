@@ -5,16 +5,17 @@
  * Adapters:
  * - FileTokenStore (default): one JSON file, path from MCP_TOKEN_FILE,
  *   default `backend/.data/iol-token.json` (ignored by git as a dotdir).
- * - Azure Blob (TODO, only if #39 lands): implement TokenStore with
- *   `@azure/storage-blob`, read/write one JSON blob with the same shape as
- *   `StoredOAuthState`, and select it in `getTokenStore()` when e.g.
- *   `MCP_TOKEN_STORE=azure-blob` (+ connection string / container env vars).
+ * - AzureBlobTokenStore: one JSON blob (`iol-token.json`) with the same shape, so the
+ *   token survives container restarts. Selected with `MCP_TOKEN_STORE=azure-blob`, plus
+ *   `AZURE_STORAGE_CONNECTION_STRING` and optionally `TOKEN_CONTAINER` (default `token`).
+ *   Run `npm run login` with those variables set to seed it from your machine.
  *
  * Never log the contents of this state: it holds bearer and refresh tokens.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { azureBlobContainer, type BlobContainer } from "../traces/blob-logger.js";
 import type {
   OAuthClientInformationMixed,
   OAuthTokens,
@@ -64,7 +65,27 @@ export class FileTokenStore implements TokenStore {
   }
 }
 
-export function getTokenStore(): TokenStore {
-  // Azure Blob adapter plugs in here (see header) once #39 exists.
+export const TOKEN_BLOB = "iol-token.json";
+
+export class AzureBlobTokenStore implements TokenStore {
+  constructor(private readonly container: BlobContainer) {}
+
+  async load(): Promise<StoredOAuthState> {
+    const body = await this.container.read(TOKEN_BLOB);
+    return body ? (JSON.parse(body) as StoredOAuthState) : {};
+  }
+
+  async save(state: StoredOAuthState): Promise<void> {
+    await this.container.write(TOKEN_BLOB, JSON.stringify(state, null, 2));
+  }
+}
+
+export function getTokenStore(env: NodeJS.ProcessEnv = process.env): TokenStore {
+  if (env.MCP_TOKEN_STORE === "azure-blob") {
+    if (!env.AZURE_STORAGE_CONNECTION_STRING) {
+      throw new Error("MCP_TOKEN_STORE=azure-blob needs AZURE_STORAGE_CONNECTION_STRING");
+    }
+    return new AzureBlobTokenStore(azureBlobContainer(env.AZURE_STORAGE_CONNECTION_STRING, env.TOKEN_CONTAINER || "token"));
+  }
   return new FileTokenStore();
 }
