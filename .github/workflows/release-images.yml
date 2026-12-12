@@ -1,0 +1,118 @@
+name: Release images
+
+# A milestone/* branch merged into main is a release: build the backend and
+# frontend images with Podman and push them to GHCR, tagged with the milestone
+# (milestone/m1 -> m1) and :latest. Run it by hand with workflow_dispatch to test.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag to push, e.g. m1 or test'
+        required: true
+        type: string
+      latest:
+        description: 'Also push :latest'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+jobs:
+  images:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'milestone/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # On a merged PR, build what landed on main, not the PR merge ref.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: Resolve tags
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_LATEST: ${{ inputs.latest }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            tag="$INPUT_TAG"
+            latest="$INPUT_LATEST"
+          else
+            tag="${HEAD_REF#milestone/}"
+            latest=true
+          fi
+          tag="${tag,,}"
+          if ! printf '%s' "$tag" | grep -qE '^[a-z0-9][a-z0-9._-]{0,127}$'; then
+            echo "::error::Invalid image tag: '$tag'"
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          {
+            echo "tag=$tag"
+            echo "latest=$latest"
+            echo "registry=ghcr.io/$owner"
+          } >> "$GITHUB_OUTPUT"
+          echo "Tag: $tag (latest: $latest) -> ghcr.io/$owner"
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build images
+        env:
+          REGISTRY: ${{ steps.meta.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          # Optional repo variable (not a secret): the backend URL the browser
+          # calls, inlined at build time. Unset keeps the Containerfile default.
+          API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+        run: |
+          source="https://github.com/$GITHUB_REPOSITORY"
+          podman build \
+            --label "org.opencontainers.image.source=$source" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$TAG" \
+            -f backend/Containerfile \
+            -t "$REGISTRY/hackiol-backend:$TAG" \
+            backend
+          args=()
+          if [ -n "$API_URL" ]; then
+            args+=(--build-arg "NEXT_PUBLIC_API_URL=$API_URL")
+          fi
+          podman build \
+            --label "org.opencontainers.image.source=$source" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$TAG" \
+            "${args[@]}" \
+            -f frontend/Containerfile \
+            -t "$REGISTRY/hackiol-frontend:$TAG" \
+            frontend
+
+      - name: Push images
+        env:
+          REGISTRY: ${{ steps.meta.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          LATEST: ${{ steps.meta.outputs.latest }}
+        run: |
+          for name in hackiol-backend hackiol-frontend; do
+            image="$REGISTRY/$name"
+            podman push "$image:$TAG"
+            if [ "$LATEST" = true ]; then
+              podman tag "$image:$TAG" "$image:latest"
+              podman push "$image:latest"
+            fi
+            echo "- \`$image:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          done

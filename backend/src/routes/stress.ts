@@ -1,10 +1,24 @@
 import { Hono } from "hono";
-import type { StressRequest } from "../contracts.js";
-import { mockStress } from "../mocks/mock-api.js";
+import type { Option, StressRequest, StressResponse } from "../contracts.js";
+import { HttpError } from "../http-error.js";
+import { getRememberedOption } from "../recommender/store.js";
+import { applyShocks, optionTargets, portfolioTargets } from "../stress/apply.js";
+import { classifyHeadline } from "../stress/classify.js";
+import type { ToolCall } from "../stress/shocks.js";
+import { addStep, startTrace } from "../traces/store.js";
 import { readJson, requireProfile, requireString, type RouteDeps } from "./deps.js";
 
-/** `POST /stress` (`StressRequest`) → `StressResponse`. Mock: lo reemplaza el Stress test. */
-export function stressRoutes(_deps: RouteDeps) {
+const pct = (n: number) => `${n > 0 ? "+" : ""}${(n * 100).toFixed(1)}%`;
+const ars = (n: number) => `AR$ ${Math.round(n).toLocaleString("es-AR")}`;
+
+/**
+ * `POST /stress` (`StressRequest`) → `StressResponse` (#54).
+ * Titular → `classifyHeadline` (la IA solo elige la crisis) → shocks de `get_price_history` en la
+ * ventana de esa crisis → aplicados a las opciones (`optionIds`) o a la cartera real.
+ * Traza (#55): trigger, reasoning (análogo y método), data (tools y ventana), alternatives
+ * (proxies y lo que no se pudo medir) y decision (impacto total).
+ */
+export function stressRoutes(deps: RouteDeps) {
   return new Hono().post("/stress", async (c) => {
     const body = await readJson(c);
     const req: StressRequest = {
@@ -12,6 +26,93 @@ export function stressRoutes(_deps: RouteDeps) {
       profile: requireProfile(body),
       ...(Array.isArray(body.optionIds) ? { optionIds: body.optionIds.map(String) } : {}),
     };
-    return c.json(mockStress(req));
+
+    const options: Option[] = [];
+    for (const id of req.optionIds ?? []) {
+      const o = getRememberedOption(id);
+      if (!o) throw new HttpError(404, `No encontramos la opción "${id}": pedí una recomendación primero`);
+      options.push(o);
+    }
+
+    const trace = startTrace("stress", [...new Set(options.map((o) => o.traceId))]);
+    addStep(trace.id, "trigger", `Titular: "${req.headline}" · perfil ${req.profile}`, {
+      headline: req.headline,
+      profile: req.profile,
+      ...(req.optionIds ? { optionIds: req.optionIds } : {}),
+    });
+
+    const cls = await classifyHeadline(req.headline, { apiKey: process.env.ANTHROPIC_API_KEY });
+    const { crisis } = cls;
+    if (!crisis) {
+      addStep(trace.id, "reasoning", "Sin precedente: ninguna crisis del catálogo se parece a este titular", {
+        method: cls.method,
+        reason: cls.reason,
+      });
+      addStep(trace.id, "decision", "No estresamos: sin un análogo histórico no hay precios de IOL que repetir", {});
+      const res: StressResponse = {
+        headline: req.headline,
+        analog: null,
+        noPrecedent: true,
+        impacts: [],
+        total: { pct: 0, amount: { currency: "ARS", amount: 0 } },
+        traceId: trace.id,
+      };
+      return c.json(res);
+    }
+
+    addStep(trace.id, "reasoning", `Crisis más parecida: ${crisis.name} (${crisis.date})`, {
+      crisisId: crisis.id,
+      method: cls.method,
+      reason: cls.reason,
+      summary: crisis.summary,
+    });
+
+    const calls: ToolCall[] = [];
+    const result = await withMcpErrors(async () => {
+      const targets = options.length ? optionTargets(options) : await portfolioTargets(deps.mcp, calls);
+      return applyShocks(deps.mcp, crisis, targets, calls);
+    });
+
+    addStep(trace.id, "data", `Precios de IOL entre ${crisis.window.from} y ${crisis.window.to} (${calls.length} consultas)`, {
+      tools: [...new Set(calls.map((x) => x.tool))],
+      window: crisis.window,
+      calls,
+      ...(result.dollar ? { dollar: result.dollar } : {}),
+    });
+    if (result.proxies.length || result.notes.length) {
+      addStep(
+        trace.id,
+        "alternatives",
+        result.proxies.length
+          ? `Proxies: ${result.proxies.map((p) => `${p.symbol} → ${p.proxy}`).join(", ")}`
+          : "Activos medidos con supuestos",
+        { proxies: result.proxies, notes: result.notes },
+      );
+    }
+    addStep(trace.id, "decision", `Si se repite ${crisis.name}: ${pct(result.total.pct)} (${ars(result.total.amount.amount)})`, {
+      total: result.total,
+      portfolioValue: result.portfolioValue,
+      target: options.length ? "opciones del Recomendador" : "cartera real",
+    });
+
+    const res: StressResponse = {
+      headline: req.headline,
+      analog: { id: crisis.id, name: crisis.name, date: crisis.date, reason: cls.reason },
+      noPrecedent: false,
+      impacts: result.impacts,
+      total: result.total,
+      portfolioValue: result.portfolioValue,
+      traceId: trace.id,
+    };
+    return c.json(res);
   });
+}
+
+async function withMcpErrors<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(502, err instanceof Error ? err.message : String(err));
+  }
 }

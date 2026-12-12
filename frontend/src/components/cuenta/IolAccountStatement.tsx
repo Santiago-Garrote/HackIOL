@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
+import { describeError } from "@/lib/api/errors";
 import type { Balance, Option, Profile, RecommendResponse, StressResponse } from "@/lib/contracts";
 import { PROFILES } from "@/lib/contracts";
 import { checkPolicy } from "@/lib/policy";
@@ -506,5 +507,7 @@ function Loading({ text }: { text: string }) {
 }
 
 function ErrorText({ error }: { error: unknown }) {
-  return <p className="text-xs" style={{ color: P.loss }}>No pudimos cargar esto: {error instanceof Error ? error.message : String(error)}</p>;
+  const { kind, message } = describeError(error);
+  if (kind === "unavailable") return <p className="text-xs" style={{ color: P.muted }}>No disponible todavía.</p>;
+  return <p className="text-xs" style={{ color: kind === "input" ? P.muted : P.loss }}>{kind === "input" ? message : `No pudimos cargar esto: ${message}`}</p>;
 }
