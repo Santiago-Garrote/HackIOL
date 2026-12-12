@@ -4,14 +4,14 @@ import { describeError } from "@/lib/api/errors";
 /** Componentes visuales base. Usalos en vez de repetir clases. */
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-card)] ${className}`}>{children}</div>;
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-dark disabled:bg-primary/50",
-  secondary: "border border-line bg-surface text-ink hover:bg-canvas disabled:text-muted",
+  primary: "bg-primary text-white hover:bg-primary-dark disabled:bg-[#d9dde0]",
+  secondary: "border border-primary bg-surface text-primary hover:bg-primary-soft disabled:border-line disabled:text-muted",
   ghost: "text-primary hover:bg-primary-soft",
   danger: "bg-loss text-white hover:bg-loss/90",
 };
@@ -23,7 +23,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -65,10 +65,10 @@ export function Spinner({ label = "Cargando…" }: { label?: string }) {
 export function ErrorNote({ error }: { error: unknown }) {
   const { kind, message } = describeError(error);
   if (kind === "unavailable" || kind === "input") {
-    return <p className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-ink">{message}</p>;
+    return <p className="rounded-lg bg-warn-soft px-4 py-3 text-sm text-ink">{message}</p>;
   }
   return (
-    <p className="rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">
+    <p className="rounded-lg bg-loss-soft px-4 py-3 text-sm text-loss">
       {kind === "offline" ? message : `Algo salió mal: ${message}`}
     </p>
   );

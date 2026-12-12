@@ -49,4 +49,5 @@ export const httpApi: Api = {
   confirmExecution: (req) => post("/execute/confirm", req),
   getOrderStatus: (orderId) => call(`/execute/status/${encodeURIComponent(orderId)}`, undefined, "/execute/status/:id"),
   getTrace: (id) => call(`/traces/${encodeURIComponent(id)}`, undefined, "/traces/:id"),
+  listTraces: () => call("/traces"),
 };

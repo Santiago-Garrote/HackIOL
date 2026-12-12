@@ -429,4 +429,9 @@ export const mockApi: Api = {
     if (!trace) throw new Error(`Traza ${id} no encontrada`);
     return structuredClone(trace);
   },
+
+  async listTraces() {
+    await delay(200);
+    return [...traces.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((t) => structuredClone(t));
+  },
 };

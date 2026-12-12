@@ -26,6 +26,8 @@ export interface Api {
   confirmExecution(req: ExecuteConfirmRequest): Promise<ExecuteConfirmResponse>;
   getOrderStatus(orderId: string): Promise<OrderStatus>;
   getTrace(id: string): Promise<Trace>;
+  /** Trazas de la sesión, la más nueva primero. Alimenta Trazas y Actividad. */
+  listTraces(): Promise<Trace[]>;
 }
 
 const FORCE_MOCKS = /^(1|true|yes)$/i.test(process.env.NEXT_PUBLIC_USE_MOCKS ?? "");

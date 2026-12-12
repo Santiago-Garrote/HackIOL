@@ -1,31 +1,36 @@
 @import "tailwindcss";
 
 /*
- * Paleta: tonos de broker (azul marino + azul de acción) inspirados en IOL,
- * pero más claros y amables. Ganancia y pérdida nunca se dicen solo con color:
- * siempre van con signo o texto.
+ * Paleta y tipografía de la nueva web de IOL (app.invertironline.com), relevadas
+ * en docs/ui/iol-ui.md: Blindame se ve como una sección más de IOL.
+ * Ganancia y pérdida nunca se dicen solo con color: siempre van con signo o texto.
  */
 @theme {
-  --color-navy: #0b2545;
-  --color-ink: #13233a;
-  --color-muted: #5b6b82;
-  --color-line: #e3e8f0;
-  --color-canvas: #f4f7fb;
+  --color-navy: #06083f;
+  --color-ink: #06083f;
+  --color-muted: #535484;
+  --color-line: #e7e7ef;
+  --color-canvas: #f7f7f7;
   --color-surface: #ffffff;
-  --color-primary: #1f6feb;
-  --color-primary-dark: #1555bf;
-  --color-primary-soft: #e8f1fe;
+  --color-row: #f5f5f5;
+  --color-primary: #6439ff;
+  --color-primary-dark: #3e14d6;
+  --color-primary-soft: #f4f4ff;
+  --color-lavender: #ecebff;
+  --color-mint: #00ffb3;
   --color-gain: #0e8a5f;
   --color-gain-soft: #e6f5ee;
-  --color-loss: #c2362b;
-  --color-loss-soft: #fdecea;
+  --color-loss: #d6293e;
+  --color-loss-soft: #fdecec;
   --color-warn: #a35c06;
   --color-warn-soft: #fdf3e1;
 
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --radius-card: 1.25rem;
+  /* Tarjetas de IOL: radio 8px y sombra difusa, sin borde. */
+  --radius-card: 0.5rem;
+  --shadow-card: 0 0 10px rgba(63, 63, 63, 0.15);
 }
 
 body {
