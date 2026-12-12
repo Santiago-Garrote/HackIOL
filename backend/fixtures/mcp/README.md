@@ -24,6 +24,8 @@ Guardá la respuesta tal cual la devuelve la tool, con su envoltorio (`{"result"
 | `validate_caucion.json` | `validate_caucion` para cualquier monto y plazo (copia de la de 30 días) | Simulador, 12/12/2026 |
 | `get_balance.json` | `get_balance` | Simulador, 12/12/2026 |
 | `get_price_history__from_date=<desde>__market=BCBA__symbol=<S>__to_date=<hasta>.json` | `get_price_history` en la ventana de cada crisis de `src/stress/crises.ts`: cartera (GGAL, BMA, YPFD, PAMP, AL30), proxies (AY24) y pares del dólar implícito (AL30/AL30D o AY24/AY24D). Antes de 2020 AL30 devuelve `{"bars":[]}` y el motor usa AY24; en cepo-2015 YPFD trae cierres en 0 y se usa PAMP. `test/stress-crises-fixtures.test.ts` verifica todas las crisis | Simulador, 12/12/2026 |
+| `get_asset_quote__market=BCBA__symbol=<S>__term=t1.json` (S = GGAL, BMA, YPFD, PAMP) | `get_asset_quote` de las acciones de la cartera, para `GET /quotes` (Guardián). **Construidas a mano** con la forma de la de AL30 (precio = `unit_price` de `get_portfolio.json`): el MCP no estaba autenticado al armarlas. Regrabar con `npm run record-fixture` | Construida, 12/12/2026 |
+| `get_stop_loss_and_take_profit.json` | `get_stop_loss_and_take_profit`, para `GET /modules/guards`. **Construida a mano** con los campos de `create_stop_loss_or_take_profit` (docs/info/mcp.md) más `id` y `enabled`; el parser de la ruta tolera otros nombres. Regrabar con `npm run record-fixture -- get_stop_loss_and_take_profit` | Construida, 12/12/2026 |
 
 ## Demo (regrabado el 12/12/2026 ~15:25 ART)
 

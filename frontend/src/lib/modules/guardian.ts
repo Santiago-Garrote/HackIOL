@@ -7,15 +7,16 @@
  * ejecuta: cada alerta se convierte en una venta propuesta que pasa por el flujo de
  * siempre (validar → confirmar → DDJJ si hace falta).
  *
- * Camino en vivo: IOL tiene `create_stop_loss_or_take_profit`, que deja la venta
- * armada en el broker (condición "percent" sobre el precio de referencia). Acá lo
- * simulamos en el navegador para mostrar la decisión y su traza.
+ * Precios: en vivo, el último precio de IOL (`GET /quotes` → `get_asset_quote`) se pisa
+ * sobre la cartera con `withQuotes`. `applyShock` mueve precios a mano y solo se usa en
+ * modo mock. Los SL/TP que ya están armados en IOL (`get_stop_loss_and_take_profit`)
+ * se muestran al lado con `guardPrice`; este módulo no crea ni borra órdenes.
  *
  * Funciones puras, sin imports en tiempo de ejecución, para poder testearlas con
  * `node --test` sin compilar.
  */
 import type { Option, Profile } from "@/lib/contracts";
-import type { ModuleTraceRequest, Position } from "./types";
+import type { IolGuard, ModuleTraceRequest, Position, Quote } from "./types";
 
 /** Umbrales de una tenencia, en decimales (0.1 = 10 %). Sin valor = sin regla. */
 export interface GuardianRule {
@@ -56,7 +57,36 @@ export const TRIGGER_LABEL: Record<GuardianTrigger, string> = {
   take_profit: "Take-profit",
 };
 
-/** Precios con un movimiento simulado (−0.15 = todo cae 15 %). Solo para la demo. */
+/**
+ * La cartera con el último precio real de cada activo. Si no hay cotización (o no es un
+ * número positivo), queda el precio de la cartera. No toca las posiciones originales.
+ */
+export function withQuotes(positions: Position[], quotes: Quote[]): Position[] {
+  const bySymbol = new Map(quotes.map((q) => [q.symbol.toUpperCase(), q]));
+  return positions.map((p) => {
+    const q = bySymbol.get(p.symbol.toUpperCase());
+    return q && Number.isFinite(q.price) && q.price > 0 ? { ...p, price: q.price } : p;
+  });
+}
+
+/**
+ * Precio al que salta un SL/TP armado en IOL. Con condición "percent", el % se aplica
+ * desde el precio de referencia: hacia abajo para stop-loss, hacia arriba para el resto.
+ */
+export function guardPrice(guard: IolGuard): number | null {
+  if (guard.triggerPrice === null) return null;
+  if (guard.condition === "price") return guard.triggerPrice;
+  if (guard.referencePrice === null) return null;
+  const sign = guard.type === "stop_loss" ? -1 : 1;
+  return guard.referencePrice * (1 + (sign * Math.abs(guard.triggerPrice)) / 100);
+}
+
+/** Los SL/TP/alarmas activos de IOL para un activo. */
+export function guardsFor(symbol: string, guards: IolGuard[]): IolGuard[] {
+  return guards.filter((g) => g.enabled && g.symbol.toUpperCase() === symbol.toUpperCase());
+}
+
+/** Precios con un movimiento simulado (−0.15 = todo cae 15 %). Solo en modo mock: en vivo se usan los de IOL. */
 export function applyShock(positions: Position[], shockPct: number): Position[] {
   if (!shockPct) return positions;
   return positions.map((p) => ({ ...p, price: p.price * (1 + shockPct) }));

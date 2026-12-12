@@ -1,7 +1,8 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
-import { ORDER_FEE_RATE, splitOrderFee } from "./fees.js";
+import { splitOrderFee } from "./fees.js";
+import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -95,7 +96,12 @@ const percent = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFra
  * Opción LECAP (#45): letra del Tesoro en pesos a tasa fija, comprada en BCBA y tenida al vencimiento.
  * Los montos salen de `simulate_fixed_income_by_amount`; la curva solo sirve para elegir la letra.
  */
-export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
+export async function buildLecapOption(
+  intent: Intent,
+  mcp: McpClient,
+  traceId: string,
+  fee: FeeRate = FIXED_FEE_RATE,
+): Promise<Option | null> {
   const { amount, termDays } = intent;
   if (amount.currency !== "ARS" || amount.amount <= 0 || termDays <= 0) return null;
 
@@ -155,12 +161,12 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
     }
     // IOL no informa la comisión antes de la DDJJ: usamos la misma estimación que MEP, una sola punta
     // porque la letra se tiene al vencimiento. Orden por monto: la comisión sale del mismo monto.
-    const { invested, fee: fees } = splitOrderFee(amount.amount);
+    const { invested, fee: fees } = splitOrderFee(amount.amount, fee.rate);
     addStep(
       traceId,
       "data",
-      `Comisión de la LECAP estimada en ${ORDER_FEE_RATE * 100}% (IOL no la informa antes de la DDJJ)`,
-      { feeRate: ORDER_FEE_RATE, fees, validation },
+      `Comisión de la LECAP estimada en ${feePercent(fee)} (IOL no la informa antes de la DDJJ${fee.source === "iol" ? `; sale de ${fee.sample} órdenes reales de la cuenta` : ""})`,
+      { feeRate: fee.rate, feeSource: fee.source, feeSample: fee.sample, fees, validation },
     );
 
     const finalAmount = (amount.amount + sim.gain) * (invested / amount.amount);
@@ -201,7 +207,7 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
       risks: [
         "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
         "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
-        `La comisión es estimada: ${ORDER_FEE_RATE * 100}% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.`,
+        `La comisión es estimada: ${feePercent(fee)} de la compra, ${feeRateText(fee)}. IOL confirma el costo exacto después de firmar la DDJJ.`,
       ],
       explanation,
       order,
