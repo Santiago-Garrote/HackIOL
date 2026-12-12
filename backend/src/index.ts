@@ -6,5 +6,5 @@ const config = loadConfig();
 const app = createApp({ config });
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`Backend en http://localhost:${info.port} (MCP_MODE=${config.mcpMode}, CORS ${config.corsOrigin.join(", ")})`);
+  console.log(`Backend en http://localhost:${info.port} (MCP_MODE=${config.mcpMode}, trazas en ${config.traceStore.kind}, CORS ${config.corsOrigin.join(", ")})`);
 });
