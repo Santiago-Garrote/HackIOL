@@ -41,14 +41,54 @@
           "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
           "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
         ],
-        "explanation": "Le prestás tus $500.000,00 a otros inversores por 60 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20% para ese plazo. El 10/02/2027 cobrás $516.438,36 (ganás $16.438,36), antes de impuestos; IOL no informó comisiones al validarla. Liquidez: la plata queda inmovilizada hasta el vencimiento; no le restamos nada por eso, pero no la podés usar antes. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 6 que comparamos, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, el interés de una caución o un plazo fijo en pesos está exento de Ganancias para personas humanas residentes. Antes de impuestos ganás $16.438,36; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "explanation": "Le prestás tus $500.000,00 a otros inversores por 60 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20% para ese plazo. El 10/02/2027 cobrás $516.438,36 (ganás $16.438,36), antes de impuestos; IOL no informó comisiones al validarla. Liquidez: la plata queda inmovilizada hasta el vencimiento; no le restamos nada por eso, pero no la podés usar antes. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 7 que comparamos, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, el interés de una caución o un plazo fijo en pesos está exento de Ganancias para personas humanas residentes. Antes de impuestos ganás $16.438,36; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
         "order": {
           "type": "caucion",
           "currency": "ARS",
           "amount": 500000,
           "termDays": 60
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
+      },
+      {
+        "id": "opt-fci",
+        "kind": "fci",
+        "instrument": "PRCPPEB",
+        "title": "FCI money market Premier Renta Corto Plazo En Pesos",
+        "amount": {
+          "currency": "ARS",
+          "amount": 500000
+        },
+        "termDays": 60,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 515307.32
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 15307.32
+        },
+        "tna": 0.186239,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Liquidez inmediata: podés rescatar cuando quieras, pero la tasa no es fija y cambia día a día.",
+          "El rendimiento pasado no asegura el futuro: la TNA sale de los últimos 29 días de la cuotaparte.",
+          "El resultado es antes de impuestos."
+        ],
+        "explanation": "Suscribís $500.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 60 días tendrías $515.307,32 (ganás $15.307,32), antes de impuestos. Liquidez: la podés rescatar antes; el rescate tarda lo que diga el reglamento del fondo y el valor de la cuota puede moverse. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $1.131 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, el rescate de cuotapartes de un fondo común abierto que invierte en activos exentos está exento de Ganancias para personas humanas residentes. Antes de impuestos ganás $15.307,32; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "order": {
+          "type": "order",
+          "symbol": "PRCPPEB",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 500000,
+          "settlementTerm": "t0"
+        },
+        "traceId": "trace-2a5aebde"
       },
       {
         "id": "opt-lecap-s16f7",
@@ -89,7 +129,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
       },
       {
         "id": "opt-bono-usd-al30d",
@@ -132,7 +172,7 @@
           "amount": 301.28,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
       },
       {
         "id": "opt-bono-ars-x29e7",
@@ -173,7 +213,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
       },
       {
         "id": "opt-mep",
@@ -214,7 +254,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
       },
       {
         "id": "opt-ccl",
@@ -255,11 +295,39 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-d487545d"
+        "traceId": "trace-2a5aebde"
       }
     ],
     "mep": 1654.93,
-    "asOf": "2026-12-12T18:54:55.748Z",
-    "traceId": "trace-d487545d"
+    "asOf": "2026-12-12T19:05:51.615Z",
+    "traceId": "trace-2a5aebde",
+    "groups": {
+      "conservador": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-s16f7",
+        "opt-bono-usd-al30d",
+        "opt-mep",
+        "opt-ccl"
+      ],
+      "moderado": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-s16f7",
+        "opt-bono-usd-al30d",
+        "opt-bono-ars-x29e7",
+        "opt-mep",
+        "opt-ccl"
+      ],
+      "agresivo": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-s16f7",
+        "opt-bono-usd-al30d",
+        "opt-bono-ars-x29e7",
+        "opt-mep",
+        "opt-ccl"
+      ]
+    }
   }
 }
