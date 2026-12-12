@@ -13,7 +13,7 @@ Stress test ──context──▶ Recomendador ──plan──▶ Auto inverso
 
 ## Architecture
 
-- **Web app:** a frontend plus a backend, each shipped as a Podman image. Both run on a single cloud provider, and all infrastructure is managed through Terraform.
+- **Web app:** a frontend plus a backend, each shipped as a Podman image. Both run on Azure Container Apps (the team's Azure for Students subscription), and all infrastructure is managed through Terraform.
 - **The backend talks to the IOL MCP, not the REST API.** The REST API has no caución, no `validate_*` and no stop-loss/take-profit. The backend logs in to the MCP with OAuth once and stores the token.
 - **Test this first.** If the backend can't reach the MCP, the fallback is to demo the flows inside Claude with the IOL connector.
 
@@ -91,7 +91,7 @@ Nothing is cut. We build in order of value, and we demo whatever we reach. First
 
 | | Track 1: Recomendador + backend (@EliseoAlanis) | Track 2: Stress test (@Santiago-Garrote) | Track 3: Auto inversor + app (@Santino2005) |
 |---|---|---|---|
-| **M0 (all three, together)** | Backend MCP client (OAuth once, stored token) | Empty app (frontend + backend images) deployed to the provider with Terraform | Shared trace format |
+| **M0 (all three, together)** | Backend MCP client (OAuth once, stored token) | Empty app (frontend + backend images) deployed to Azure Container Apps with Terraform | Shared trace format |
 | **M1 (MVP)** | Compares caución, a LECAP or bond, and MEP for an amount and term, net of fees ("antes de impuestos") | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. Profile picker, given to the AI as an instruction. One-button execute: validate → confirm → execute |
 | **M2** | Money-market FCIs (yield from unit-price history). Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Profile policy in code (allow-list checked before `validate_*`). Trace timeline (Trigger, Data, Decision, Validation, Outcome) |
 | **M3** | Taxes in the net. Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation) |
