@@ -6,19 +6,36 @@ Next.js 16 + TypeScript + Tailwind 4. Pantallas del Recomendador, el Stress test
 
 ```bash
 cd frontend
-cp env.example .env.local   # por defecto usa datos de prueba (mock)
+cp env.example .env.local   # sin NEXT_PUBLIC_API_URL usa datos de prueba (mock)
 npm install
 npm run dev                 # http://localhost:3000
 ```
+
+## Variables de entorno
+
+| Variable | Qué hace |
+|----------|----------|
+| `NEXT_PUBLIC_API_URL` | URL del backend (`http://localhost:8000`, o la del deploy). Si está, se usa el backend real. |
+| `NEXT_PUBLIC_USE_MOCKS` | `1` fuerza los datos de prueba aunque haya URL. |
+| `NEXT_PUBLIC_MOCK_ACCESS_MODE` | Solo con datos de prueba: `confirm` simula el modo "Confirmar operaciones" del MCP. |
+
+Las `NEXT_PUBLIC_*` se fijan al compilar: cambiarlas pide un nuevo build. `NEXT_PUBLIC_API_MODE=live` (la variable vieja) sigue funcionando y apunta a `http://localhost:8000`.
+
+Con el backend real:
+
+- Nunca se cae a datos de prueba. Si un endpoint no está desplegado (404 de ruta o 501), la pantalla dice "no está disponible todavía".
+- Los errores del backend (`{ error }`) se muestran tal cual; un 422 de `/recommend` es una repregunta ("¿Para cuántos días?").
+- El backend tiene que aceptar el origen del frontend: `CORS_ORIGIN` en `backend/.env`.
 
 ## Estructura
 
 | Ruta | Qué hay |
 |------|---------|
 | `src/lib/contracts.ts` | Tipos compartidos con el backend (provisorio hasta #22, #23 y #25) |
-| `src/lib/api/client.ts` | Interfaz `Api` y selección mock/live con `NEXT_PUBLIC_API_MODE` |
+| `src/lib/api/client.ts` | Interfaz `Api` y selección mock/live (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_USE_MOCKS`) |
 | `src/lib/api/mock.ts`, `fixtures.ts` | API simulada en memoria con trazas |
 | `src/lib/api/http.ts` | Cliente contra el backend real |
+| `src/lib/api/errors.ts` | `ApiError` y `describeError`: endpoint no disponible, sin conexión, repregunta, error |
 | `src/components/ui` | Card, Button, Badge, Delta, Spinner, ErrorNote |
 | `src/components/profile` | Perfil de riesgo (contexto + selector, #59) |
 | `src/components/execute` | Botón y flujo de ejecución (#62–#65) |

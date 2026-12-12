@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { describeError } from "@/lib/api/errors";
 
 /** Componentes visuales base. Usalos en vez de repetir clases. */
 
@@ -57,7 +58,18 @@ export function Spinner({ label = "Cargando…" }: { label?: string }) {
   );
 }
 
+/**
+ * Error de una llamada: muestra el mensaje del backend tal cual.
+ * Endpoint no desplegado → "no disponible todavía"; dato faltante o repregunta (400/422) → nota, no error.
+ */
 export function ErrorNote({ error }: { error: unknown }) {
-  const message = error instanceof Error ? error.message : String(error);
-  return <p className="rounded-lg bg-loss-soft px-4 py-3 text-sm text-loss">Algo salió mal: {message}</p>;
+  const { kind, message } = describeError(error);
+  if (kind === "unavailable" || kind === "input") {
+    return <p className="rounded-lg bg-warn-soft px-4 py-3 text-sm text-ink">{message}</p>;
+  }
+  return (
+    <p className="rounded-lg bg-loss-soft px-4 py-3 text-sm text-loss">
+      {kind === "offline" ? message : `Algo salió mal: ${message}`}
+    </p>
+  );
 }
