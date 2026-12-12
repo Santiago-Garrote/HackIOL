@@ -1,6 +1,8 @@
 import type { ExecuteValidateResponse, OrderStatus, Trace, TraceStep, TraceStepKind } from "@/lib/contracts";
 import type { Api } from "./client";
+import { checkPolicy, PROFILE_ALLOW_LIST } from "@/lib/policy";
 import { MOCK_ANALOG_PASO, MOCK_AS_OF, MOCK_BALANCE, MOCK_IMPACTS_PASO, MOCK_MEP, mockOptions } from "./fixtures";
+import { findMockStock, mockEquityOption } from "./fixtures";
 
 /**
  * API simulada en memoria, para desarrollar sin backend.
@@ -64,6 +66,9 @@ export const mockApi: Api = {
       tools: ["get_caucion_rates", "get_yield_curve", "get_asset_quote"],
     });
     const options = mockOptions(amount, termDays, trace.id);
+    // "compralo en GGAL": si el texto nombra una acción, va primera (y la política de perfil decide si se puede).
+    const stock = findMockStock(req.text);
+    if (stock) options.unshift(mockEquityOption(stock, amount, termDays, trace.id));
     addStep(trace.id, "alternatives", `${options.length} opciones comparadas`, options.map((o) => o.id));
     addStep(trace.id, "decision", `Primera opción: ${options[0].title}`);
     return {
@@ -110,6 +115,18 @@ export const mockApi: Api = {
     await delay();
     const trace = startTrace("execute", [req.option.traceId]);
     addStep(trace.id, "trigger", `Ejecutar: ${req.option.title}`);
+    // Política de perfil (#77): corre antes de cualquier validate_*. Si bloquea, a IOL no se le pide nada.
+    const policy = checkPolicy(req.profile, req.option);
+    if (!policy.allowed) {
+      addStep(trace.id, "validation", `Bloqueado por el perfil ${req.profile}. No se le pidió nada a IOL.`, {
+        profile: req.profile,
+        kind: req.option.kind,
+        allowList: PROFILE_ALLOW_LIST[req.profile],
+        reason: policy.reason,
+      });
+      return { status: "blocked", reason: policy.reason, traceId: trace.id };
+    }
+    addStep(trace.id, "validation", `Perfil ${req.profile}: ${req.option.instrument} está permitido`);
     const needsDdjj = req.option.kind === "mep" && !(req.ddjjAcceptToken && acceptedDdjj.has(req.ddjjAcceptToken));
     if (needsDdjj) {
       addStep(trace.id, "validation", "IOL pide una declaración jurada antes de operar");

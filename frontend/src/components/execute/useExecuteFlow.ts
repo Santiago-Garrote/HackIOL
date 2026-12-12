@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { api } from "@/lib/api/client";
 import type { ExecuteConfirmResponse, ExecuteValidateResponse, Option, Profile } from "@/lib/contracts";
+import { checkPolicy } from "@/lib/policy";
 
 export type Validation<S extends ExecuteValidateResponse["status"]> = Extract<ExecuteValidateResponse, { status: S }>;
 
@@ -24,7 +25,8 @@ export type ExecutePhase =
   | { name: "ddjj"; validation: Validation<"requires_ddjj"> }
   | { name: "accepting_ddjj"; validation: Validation<"requires_ddjj"> }
   | { name: "done"; result: ExecuteConfirmResponse }
-  | { name: "blocked"; reason: string; traceId: string }
+  /** Bloqueada por la política de perfil (acá o en el backend). Sin `traceId` si ni se llamó a la API. */
+  | { name: "blocked"; reason: string; traceId?: string }
   | { name: "error"; error: unknown };
 
 function phaseFromValidation(res: ExecuteValidateResponse): ExecutePhase {
@@ -66,6 +68,13 @@ export function useExecuteFlow(option: Option, profile: Profile): ExecuteFlow {
 
   async function validate(ddjjAcceptToken?: string) {
     const id = ++session.current;
+    // Defensa en profundidad (#77): el backend también chequea el perfil, pero si ya sabemos
+    // que no se puede, no mandamos nada.
+    const policy = checkPolicy(profile, option);
+    if (!policy.allowed) {
+      setPhase({ name: "blocked", reason: policy.reason });
+      return;
+    }
     setPhase({ name: "validating" });
     try {
       const res = await api.validateExecution({ option, profile, ddjjAcceptToken });
