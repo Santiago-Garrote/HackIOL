@@ -5,6 +5,7 @@ import type { ExecutionCost, Option } from "@/lib/contracts";
 import { formatMoney } from "@/lib/format";
 import { Button, ErrorNote, Spinner } from "@/components/ui";
 import { Disclaimer } from "@/components/Disclaimer";
+import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { OrderProgress } from "./OrderProgress";
 import type { ExecuteFlow, Validation } from "./useExecuteFlow";
 
@@ -123,6 +124,7 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
           <OperationSummary option={option} />
           <CostBreakdown cost={validation.cost} />
           <RiskList risks={validation.risks} />
+          <TraceDisclosure traceId={validation.traceId} />
           <div className="rounded-2xl bg-primary-soft px-5 py-4 text-sm">
             <p className="font-semibold text-primary-dark">Tu cuenta está en modo &ldquo;Confirmar operaciones&rdquo;</p>
             <p className="mt-1 text-ink">
@@ -182,6 +184,7 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
             Este control lo hace el código, no la IA: la orden no se validó ni se envió a IOL. El perfil se cambia arriba, en
             &ldquo;Tu perfil&rdquo;.
           </p>
+          {phase.traceId && <TraceDisclosure traceId={phase.traceId} label="Ver por qué se frenó" />}
           <Footer>
             <Button onClick={onClose}>Entendido</Button>
           </Footer>
