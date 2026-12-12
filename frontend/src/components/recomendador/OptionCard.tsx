@@ -5,6 +5,8 @@ import { formatMoney, formatRate } from "@/lib/format";
 import { Badge, Card, Delta } from "@/components/ui";
 import { Disclaimer } from "@/components/Disclaimer";
 import { ExecuteButton } from "@/components/execute/ExecuteButton";
+import { useProfile } from "@/components/profile/ProfileProvider";
+import { checkPolicy } from "@/lib/policy";
 import { formatDays, formatDollarQuote, formatSignedMoney } from "./format";
 
 const RISK_TONE: Record<RiskLevel, "gain" | "warn" | "loss"> = {
@@ -15,7 +17,11 @@ const RISK_TONE: Record<RiskLevel, "gain" | "warn" | "loss"> = {
 
 /** Una opción del ranking. La primera va resaltada como "Mejor opción". */
 export function OptionCard({ option, rank, mep }: { option: Option; rank: number; mep: number }) {
-  const best = rank === 1;
+  const { profile } = useProfile();
+  // El botón Ejecutar queda: al tocarlo se ve el bloqueo explicado (#77).
+  const allowed = checkPolicy(profile, option).allowed;
+  // Una opción que tu perfil no permite nunca se marca como la mejor.
+  const best = rank === 1 && allowed;
   const headingId = `opcion-${option.id}`;
   // El resultado neto solo es una ganancia comparable si está en la misma moneda que lo que pusiste.
   const sameCurrency = option.netResult.currency === option.amount.currency;
@@ -29,6 +35,7 @@ export function OptionCard({ option, rank, mep }: { option: Option; rank: number
             <div className="flex flex-wrap items-center gap-2">
               {best ? <Badge tone="info">#1 · Mejor opción</Badge> : <Badge>Opción {rank}</Badge>}
               <Badge tone={RISK_TONE[option.riskLevel]}>Riesgo {option.riskLevel}</Badge>
+              {!allowed && <Badge tone="loss">No permitido para tu perfil</Badge>}
             </div>
             <h3 id={headingId} className="text-xl font-bold text-navy">
               {option.title}
