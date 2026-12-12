@@ -3,6 +3,7 @@ import type { CrisisAnalog, StressResponse } from "@/lib/contracts";
 import { formatARS, formatChange, formatMoney } from "@/lib/format";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Card, Delta } from "@/components/ui";
+import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { ImpactBreakdown } from "./ImpactBreakdown";
 
 /** "2019-08-12" → "12/08/2019" sin pasar por Date (evita correrse un día por la zona horaria). */
@@ -30,6 +31,8 @@ export function StressResults({ result }: { result: StressResponse }) {
         <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
         <Disclaimer />
       </div>
+
+      <TraceDisclosure traceId={result.traceId} />
 
       <Link
         href="/recomendador"

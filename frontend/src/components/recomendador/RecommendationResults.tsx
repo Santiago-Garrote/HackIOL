@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Profile, RecommendResponse } from "@/lib/contracts";
 import { formatMoney } from "@/lib/format";
 import { Disclaimer } from "@/components/Disclaimer";
+import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { OptionCard } from "./OptionCard";
 import { formatAsOf, formatDays, formatDollarQuote } from "./format";
 
@@ -34,6 +35,7 @@ export function RecommendationResults({ result, profile }: { result: RecommendRe
           del <time dateTime={result.asOf}>{formatAsOf(result.asOf)}</time>
         </p>
         <Disclaimer />
+        <TraceDisclosure traceId={result.traceId} />
       </div>
 
       {options.length === 0 ? (
