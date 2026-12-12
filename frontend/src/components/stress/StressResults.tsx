@@ -1,0 +1,112 @@
+import Link from "next/link";
+import type { CrisisAnalog, StressResponse } from "@/lib/contracts";
+import { formatARS, formatChange, formatMoney } from "@/lib/format";
+import { Disclaimer } from "@/components/Disclaimer";
+import { Card, Delta } from "@/components/ui";
+import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
+import { ImpactBreakdown } from "./ImpactBreakdown";
+
+/** "2019-08-12" → "12/08/2019" sin pasar por Date (evita correrse un día por la zona horaria). */
+function formatDay(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return y && m && d ? `${d}/${m}/${y}` : iso;
+}
+
+export function StressResults({ result }: { result: StressResponse }) {
+  return (
+    <div className="flex flex-col gap-6">
+      {result.noPrecedent || !result.analog ? (
+        <NoPrecedent headline={result.headline} />
+      ) : (
+        <>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <AnalogCard analog={result.analog} headline={result.headline} />
+            <TotalImpact total={result.total} analogName={result.analog.name} />
+          </div>
+          {result.impacts.length > 0 && <ImpactBreakdown impacts={result.impacts} />}
+        </>
+      )}
+
+      <div className="flex flex-col gap-1 rounded-xl border border-line bg-surface px-4 py-3">
+        <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
+        <Disclaimer />
+      </div>
+
+      <TraceDisclosure traceId={result.traceId} />
+
+      <Link
+        href="/recomendador"
+        className="group flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-navy px-6 py-5 text-white transition-colors hover:bg-ink"
+      >
+        <span className="text-lg font-semibold">¿Querés proteger tu plata?</span>
+        <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors group-hover:bg-primary-soft">
+          Ver opciones <span aria-hidden>→</span>
+        </span>
+      </Link>
+    </div>
+  );
+}
+
+function AnalogCard({ analog, headline }: { analog: CrisisAnalog; headline: string }) {
+  return (
+    <Card className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        Tu titular: <span className="font-medium text-ink">“{headline}”</span>
+      </p>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Lo más parecido que pasó</h2>
+      <p className="text-2xl font-bold text-navy sm:text-3xl">
+        {analog.name} <span className="tabular font-semibold text-muted">· {formatDay(analog.date)}</span>
+      </p>
+      <p className="text-ink">{analog.reason}</p>
+    </Card>
+  );
+}
+
+function TotalImpact({ total, analogName }: { total: StressResponse["total"]; analogName: string }) {
+  const { pct, amount } = total;
+  // El backend manda el total y el porcentaje; de ahí sale el valor de la cartera hoy.
+  const before = pct !== 0 ? amount.amount / pct : null;
+  const after = before !== null ? before + amount.amount : null;
+  const verdict = amount.amount < 0 ? "Perderías" : amount.amount > 0 ? "Ganarías" : "Quedaría igual";
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-primary">Si se repite {analogName}</h2>
+      {before !== null && after !== null && amount.currency === "ARS" && (
+        <p className="text-ink">
+          Tu cartera pasaría de <span className="tabular font-semibold">{formatARS(before)}</span> a{" "}
+          <span className="tabular font-semibold">{formatARS(after)}</span>.
+        </p>
+      )}
+      <p className="text-sm font-medium text-muted">{verdict}</p>
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-4xl sm:text-5xl">
+        <Delta value={pct}>{formatChange(pct)}</Delta>
+        <span className="text-2xl text-muted sm:text-3xl" aria-hidden>
+          ·
+        </span>
+        <span className="text-2xl sm:text-3xl">
+          <Delta value={amount.amount}>
+            {amount.amount > 0 ? "+" : ""}
+            {formatMoney(amount)}
+          </Delta>
+        </span>
+      </p>
+    </Card>
+  );
+}
+
+function NoPrecedent({ headline }: { headline: string }) {
+  return (
+    <Card className="flex flex-col gap-3 border-warn-soft bg-warn-soft/40">
+      <p className="text-sm text-muted">
+        Tu titular: <span className="font-medium text-ink">“{headline}”</span>
+      </p>
+      <h2 className="text-xl font-bold text-navy">Sin antecedentes parecidos</h2>
+      <p className="text-ink">No encontramos una crisis parecida en nuestro catálogo, así que no inventamos números.</p>
+      <p className="text-sm text-muted">
+        Probá con algo que ya haya pasado en Argentina: elecciones, una corrida cambiaria, cambios en el cepo o un salto del
+        dólar.
+      </p>
+    </Card>
+  );
+}
