@@ -241,6 +241,13 @@ function DdjjPanel({
         <p tabIndex={0} className="max-h-60 overflow-y-auto px-5 py-4 text-sm leading-relaxed whitespace-pre-line">
           {ddjj.text}
         </p>
+        {ddjj.url && (
+          <p className="border-t border-line px-5 py-3 text-sm">
+            <a href={ddjj.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">
+              Leer la declaración completa en IOL
+            </a>
+          </p>
+        )}
       </section>
       <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-3 rounded-lg bg-canvas px-5 py-4 text-sm font-semibold">
         <input

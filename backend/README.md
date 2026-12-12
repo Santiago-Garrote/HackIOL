@@ -49,7 +49,6 @@ Listadas en [`env.example`](env.example). Copialo a `backend/.env`.
 | `MCP_TOKEN_FILE` | `backend/.data/iol-token.json` | Dónde se guarda el token OAuth. |
 | `MCP_SERVER_URL` | `https://mcp.invertironline.com` | Servidor MCP. |
 | `MCP_OAUTH_CALLBACK_PORT` | `8765` | Puerto del callback local de `npm run login`. |
-| `MOCK_ACCESS_MODE` | vacío | `confirm` hace que `/execute/validate` devuelva `confirmation_url`. |
 | `AZURE_STORAGE_CONNECTION_STRING` | vacío | Si está, las trazas se guardan en Azure Blob Storage (`<id>.json`) y sobreviven a un reinicio. Vacío: en memoria. |
 | `TRACE_CONTAINER` | `traces` | Container de las trazas. Se crea si no existe. |
 
@@ -61,7 +60,7 @@ Listadas en [`env.example`](env.example). Copialo a `backend/.env`.
 | `GET /balance` | `src/routes/balance.ts` | Real: `get_balance` → `Balance` (pesos y dólares T0 disponibles, cuenta argentina) |
 | `POST /recommend` | `src/routes/recommend.ts` → `src/recommender/` | Mock |
 | `POST /stress` | `src/routes/stress.ts` | Mock |
-| `POST /execute/validate`, `/execute/ddjj`, `/execute/confirm`, `GET /execute/status/:id` | `src/routes/execute.ts` | Mock |
+| `POST /execute/validate`, `/execute/ddjj`, `/execute/confirm`, `GET /execute/status/:id` | `src/routes/execute.ts` | MCP: `validate_*` → `get_ddjj`/`accept_ddjj` (solo con `accepted: true`) → `place_*` → `get_order_status` |
 | `GET /traces/:id` | `src/routes/traces.ts` | Real (en memoria; con `AZURE_STORAGE_CONNECTION_STRING`, también en Azure Blob Storage) |
 
 Los mocks (`src/mocks/`) son los del frontend portados: guardan estado en memoria, así el flujo recomendar → validar → DDJJ → confirmar → estado → traza funciona entero. Para reemplazar uno, cambiá el handler de su archivo en `src/routes/`.

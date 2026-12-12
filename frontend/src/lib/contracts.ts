@@ -172,7 +172,8 @@ export interface ExecutionCost {
 export type ExecuteValidateResponse =
   | { status: "ok"; validationId: string; cost: ExecutionCost; risks: string[]; traceId: string }
   | { status: "confirmation_url"; confirmationUrl: string; cost: ExecutionCost; risks: string[]; traceId: string }
-  | { status: "requires_ddjj"; ddjj: { requestToken: string; title: string; text: string }; traceId: string }
+  /** `url`: link de IOL con el texto completo de la DDJJ, si lo da `get_ddjj`. */
+  | { status: "requires_ddjj"; ddjj: { requestToken: string; title: string; text: string; url?: string }; traceId: string }
   | { status: "blocked"; reason: string; traceId: string };
 
 export interface ExecuteConfirmRequest {
@@ -198,6 +199,8 @@ export interface ExecuteConfirmResponse {
 export interface AcceptDdjjRequest {
   requestToken: string;
   traceId: string;
+  /** `true` solo si el usuario leyó la DDJJ y tocó «Acepto». Sin esto el backend no llama a `accept_ddjj`. */
+  accepted: true;
 }
 
 export interface AcceptDdjjResponse {
