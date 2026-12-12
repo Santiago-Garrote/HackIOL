@@ -110,6 +110,8 @@ export function useExecuteFlow(option: Option, profile: Profile): ExecuteFlow {
       const { ddjjAcceptToken } = await api.acceptDdjj({
         requestToken: validation.ddjj.requestToken,
         traceId: validation.traceId,
+        // Solo se llega acá desde «Aceptar y continuar», con la casilla «Leí y acepto» marcada.
+        accepted: true,
       });
       if (session.current === id) await validate(ddjjAcceptToken);
     } catch (error) {

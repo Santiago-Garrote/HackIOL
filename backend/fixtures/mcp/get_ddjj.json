@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "request_token": "fixture-ddjj-request",
+  "title": "Declaración jurada (fixture)",
+  "text": "Fixture escrito a mano con la forma de docs/info/mcp.md, no grabado de IOL. En modo live el texto y el link los da get_ddjj."
+}

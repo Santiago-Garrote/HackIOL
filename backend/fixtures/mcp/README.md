@@ -44,3 +44,16 @@ MCP_TOKEN_FILE=<token> npx tsx scripts/record-demo.ts
 ### #81: bonos y CCL (grabado el 12/12/2026 ~15:48 ART)
 
 `record-demo.ts` volvió a grabar todo lo de la demo y sumó lo que usan las opciones nuevas: la curva CER (`get_yield_curve__curve_id=ars-cer-soberana.json`), las simulaciones de X29E7 (bono en pesos) y AL30D (bono en dólares) para los tres montos, y las cotizaciones de GD30 y GD30C (dólar CCL).
+
+## Ejecución (escritos a mano, no grabados)
+
+Para que `/execute/*` funcione en `MCP_MODE=fixture` sin operar en IOL. Tienen la forma de `docs/info/mcp.md`; nunca se grabaron llamando a tools que operan.
+
+| Archivo | Tool | Qué simula |
+|---------|------|------------|
+| `get_ddjj.json` | `get_ddjj` | DDJJ requerida, con `request_token` |
+| `accept_ddjj.json` | `accept_ddjj` | Token `fixture-ddjj-accepted` |
+| `validate_order__…__ddjj_accept_token=fixture-ddjj-accepted__….json` | `validate_order` | La misma orden ya con la DDJJ aceptada: `valid` + `validation_id` |
+| `validate_fci_subscription.json` | `validate_fci_subscription` | Suscripción válida |
+| `place_order.json`, `place_caucion.json`, `subscribe_fci.json` | `place_*` / `subscribe_fci` | Número de orden y estado |
+| `get_order_status.json` | `get_order_status` | Orden terminada |
