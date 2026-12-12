@@ -9,6 +9,7 @@ import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
 import { comparableNetArs } from "./ranker.js";
 import { rankWithRiskContext } from "./risk-context.js";
+import { rememberOptions } from "./store.js";
 import { tracedMcp } from "./traced-mcp.js";
 
 type Builder = (intent: Intent, mcp: McpClient, traceId: string) => Promise<Option | null>;
@@ -65,6 +66,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
+  rememberOptions(options);
 
   return { intent, options, mep, asOf, traceId };
 }
