@@ -71,7 +71,7 @@ function LinkGroup({ title, empty, items }: { title: string; empty: string; item
             <li key={id}>
               <Link
                 href={traceHref(id)}
-                className="group flex flex-col gap-0.5 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary"
+                className="group flex flex-col gap-0.5 rounded-lg border border-line bg-surface px-4 py-3 shadow-sm transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="font-semibold text-navy">{trace ? TRACE_KIND_LABEL[trace.kind] : "Otra decisión"}</span>

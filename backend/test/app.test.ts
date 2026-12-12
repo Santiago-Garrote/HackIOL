@@ -50,3 +50,43 @@ describe("backend", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("rutas de reglas y módulos (#93, #94)", () => {
+  const app = createApp({ config: { ...loadConfig(), mcpMode: "fixture" } });
+
+  it("GET /portfolio devuelve las posiciones con tipo y precio por unidad", async () => {
+    const res = await app.request("/portfolio");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const ggal = body.positions.find((p: { symbol: string }) => p.symbol === "GGAL");
+    expect(ggal).toMatchObject({ assetType: "accion", quantity: 100 });
+    const lecap = body.positions.find((p: { symbol: string }) => p.symbol === "S29E7");
+    expect(lecap.assetType).toBe("letra");
+    expect(lecap.averageEntryPrice).toBeCloseTo(1.0817, 3);
+  });
+
+  it("GET /options/GGAL/puts devuelve solo puts", async () => {
+    const res = await app.request("/options/GGAL/puts");
+    const puts = await res.json();
+    expect(puts.length).toBeGreaterThan(0);
+    expect(puts.every((p: { symbol: string }) => p.symbol.startsWith("GFGV"))).toBe(true);
+  });
+
+  it("POST /rules/fire abre una traza de regla que aparece en GET /traces", async () => {
+    const res = await app.request("/rules/fire", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rule: { id: "ociosa", name: "Plata ociosa a caución", description: "x" },
+        profile: "conservador",
+        balance: { ars: 1_000_000, usd: 0, asOf: "2026-12-12T15:00:00Z" },
+        steps: ["Hay plata ociosa"],
+        proposal: { id: "o1", title: "Caución a 1 día", instrument: "caucion" },
+      }),
+    });
+    expect(res.status).toBe(200);
+    const { traceId } = await res.json();
+    const list = await (await app.request("/traces")).json();
+    expect(list.find((t: { id: string }) => t.id === traceId)?.kind).toBe("rule");
+  });
+});
