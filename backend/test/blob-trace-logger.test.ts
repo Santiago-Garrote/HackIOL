@@ -61,7 +61,7 @@ describe("BlobTraceLogger", () => {
       const res = await app.request("/stress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ headline: "Se dispara el dólar después de las PASO", profile: "moderado" }),
+        body: JSON.stringify({ headline: "Sorpresa electoral en las PASO: se dispara el riesgo país", profile: "moderado" }),
       });
       const { traceId } = (await res.json()) as { traceId: string };
       await new Promise((r) => setTimeout(r, 0));
