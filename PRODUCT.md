@@ -1,47 +1,64 @@
 # Product
 
-**Working name:** Tesorería IOL
+**Working name:** Tesorería IOL (to be decided as a team)
 
-**One line:** tell it what you have and what worries you. It predicts what could happen, recommends where to put your money, and invests it for you safely.
+**One line:** tell it how much you have, when you need it and what worries you. It shows you what happened in similar situations, proposes where to put your money according to your profile, and executes it with your confirmation.
 
-The product has three modules that form one pipeline:
+The product has three modules that form one pipeline. The Recomendador also works on its own, so a recommendation still comes out if the Stress test fails.
 
 ```
-Predictor ──context──▶ Recomendador ──plan──▶ Auto inversor
-"what could happen?"   "where do I put it?"    "do it for me"
+Stress test ──context──▶ Recomendador ──plan──▶ Auto inversor
+"what if it happens?"    "where do I put it?"    "do it, with my OK"
 ```
 
-## 1. Predictor
+## Architecture
 
-**Value:** any headline, real or hypothetical, becomes its impact on your money in seconds.
+- **Web app:** a deployed frontend plus a backend.
+- **The backend talks to the IOL MCP, not the REST API.** The REST API has no caución, no `validate_*` and no stop-loss/take-profit. The backend logs in to the MCP with OAuth once and stores the token.
+- **Test this first.** If the backend can't reach the MCP, the fallback is to demo the flows inside Claude with the IOL connector.
 
-- **Input:** a headline or a scenario in plain language ("el BCRA levanta el cepo", "the dollar jumps 30%").
-- **How:** it classifies the event and finds the closest past Argentine crisis (PASO 2019, the 2018 and 2023 devaluations…). It measures what each asset type really did in that window, then applies those shocks to the user's portfolio or to the options being compared.
-- **Output:** expected impact per position and in total, the historical analog it used, and a market-implied view where available (options IV, yield curve).
-- **Rule:** shocks come from real price history. If there's no precedent, it says so and labels the numbers as generic.
-- **IOL tools:** `get_price_history`, `get_asset_info`, `get_options_chain`, `get_yield_curve*`, `simulate_yield_curve`, `get_portfolio`.
+## 1. Stress test
+
+**Value:** any headline, real or hypothetical, becomes "this is what would happen to your money if it repeats", in seconds.
+
+- **Input:** a headline or a scenario in plain language ("el BCRA levanta el cepo", "the dollar jumps 30%"). It has its own input, separate from the Recomendador's.
+- **How:**
+  - A **fixed catalog of about 6 dated crises**: the 2015 exit from the currency controls, the 2018 run, PASO 2019, the 2021 midterms, the 2023 elections, and others.
+  - The AI **only classifies** the headline against the catalog. The numbers come from `get_price_history` over each crisis window.
+  - Assets that didn't exist at the time (AL30 was issued in 2020, many CEDEARs too) use an **asset-class proxy**: USD bond, bank, energy, CEDEAR, peso.
+  - The shocks are applied to the user's portfolio, or to the options the Recomendador is comparing.
+- **Output:** "impact if PASO 2019 repeats", per position and in total. It's a scenario, not an expectation. Later, a market-implied view (options IV, yield curve).
+- **Rule:** if no crisis in the catalog matches, it says so and labels the numbers as generic.
+- **Demo data:** the simulator account starts empty, so we buy a few seed positions early (GGAL, BMA, AL30) to have a real portfolio to stress.
+- **IOL tools:** `get_price_history`, `get_asset_info`, `get_portfolio`. Later: `get_options_chain`, `get_yield_curve*`, `simulate_yield_curve`.
 
 ## 2. Recomendador
 
 **Value:** for a given amount, term and goal, it tells you which option leaves you the most money, net of everything, and why.
 
-- **Input:** an intent in plain language ("tengo $1.000.000 para 30 días", "quiero pasar pesos a dólares"), plus the Predictor's risk context when there is one.
-- **How:** it compares caución, money-market and other FCIs, bills and bonds, and the implied dollar rates (MEP/CCL). It computes the **real net**: fees, taxes, settlement term, liquidity and risk.
-- **Output:** a ranked list of options, each with its net result, its risks and a plain-language explanation, ready to execute.
+- **Input:** an intent in plain language ("tengo $1.000.000 para 30 días", "quiero pasar pesos a dólares"), plus the Stress test's risk context when there is one.
+- **How:** it compares the options in order of priority:
+  1. caución, money-market FCI, and MEP or a USD bond
+  2. other FCIs, bills, bonds and CCL
+
+  It computes the **real net**: fees, taxes, settlement term, liquidity and risk.
+- **Output:** options **grouped by profile** (conservador / moderado / agresivo), each with its net result, its risks, what happened to it in the historical analog, and a plain-language explanation, ready to execute.
+- **Check early:** there may be no historical caución rates or FCI unit prices for past crises. If not, the app shows an explicit assumption on screen. Also check each instrument's minimum at small amounts with `validate_*`. Caución has a $100k minimum.
 - **IOL tools:** `get_caucion_rates`/`get_caucion_rate`, `get_fci_funds`, `get_fixed_income_analytics`, `simulate_fixed_income_by_amount`, `get_asset_quote`, `get_asset_info` (MEP/CCL pairs), `get_balance`, `validate_*` (real costs).
 
 ## 3. Auto inversor
 
 **Value:** it executes the plan for you, and nothing runs without being validated, explained and recorded.
 
-- **Input:** the chosen recommendation, or standing rules the user defines ("keep idle cash in caución", "if the Predictor flags a devaluation risk, move 30% to MEP").
+- **Input:** first, the chosen recommendation with one button. Later, standing rules the user defines ("keep idle cash in caución", "if the Stress test flags a devaluation risk, move 30% to MEP").
+- **Profile:** the profile the user picked is given to the AI as an instruction it must respect (in the prompt, not enforced in code). If a request goes against it, the AI declines and explains why.
 - **How:** every action goes **validate → show cost and risk → confirm → execute → log**. It respects the IOL access mode, and in Confirm mode it hands the user the one-time link.
 - **Output:** executed operations, each with its full decision trace (see [Decision traceability](#decision-traceability)).
 - **IOL tools:** `validate_order`/`place_order`, `validate_caucion`/`place_caucion`, `validate_fci_subscription`/`subscribe_fci`, `create_stop_loss_or_take_profit`, `get_order_status`, `get_activities`.
 
 ## Decision traceability
 
-Every prediction, recommendation and execution leaves a **decision trace** that the user can open and follow step by step. Nothing is a black box.
+Every prediction, recommendation and execution leaves a **decision trace** that the user can open and follow step by step, shown as a timeline. Nothing is a black box.
 
 Each trace records:
 
@@ -54,14 +71,35 @@ Each trace records:
 7. **Confirmation:** who confirmed, how (in the app or via a one-time link) and when.
 8. **Outcome:** what was executed, the order ID, and its status from `get_order_status`.
 
-A Predictor trace ends at step 5. A Recomendador trace ends at step 6. Only the Auto inversor reaches steps 7 and 8. When modules chain, their traces link to each other, so you can follow a decision from the headline to the executed order.
+A Stress test trace ends at step 5. A Recomendador trace ends at step 6. Only the Auto inversor reaches steps 7 and 8. When modules chain, their traces link to each other, so you can follow a decision from the headline to the executed order.
+
+Build order: Trigger, Data, Decision, Validation and Outcome first; then Reasoning, Alternatives and Confirmation.
 
 ## Principles
 
 - **Real numbers only.** Prices, rates and costs come from IOL, never invented by the AI.
-- **Explain everything.** Every prediction and recommendation says why in plain Spanish, and its full decision trace is one click away.
+- **Show, don't predict.** It shows what happened in similar situations and proposes options. It never promises returns or sounds like financial advice.
+- **Explain everything.** Every scenario and recommendation says why in plain Spanish, and its full decision trace is one click away.
 - **Safety first.** Always validate before executing, never accept a DDJJ without the user's explicit yes, and everything is logged.
 - **Shareable playbooks.** Flows can be exported as Claude playbooks (IOL wants to discover and share use cases).
+
+## Build plan
+
+Nothing is cut. We build in order of value, and we demo whatever we reach. Each of the three devs owns one track. Each track ships a working MVP first, then adds milestones toward the end goal.
+
+| | Track 1: Recomendador + backend | Track 2: Stress test | Track 3: Auto inversor + app |
+|---|---|---|---|
+| **M1 (MVP)** | Backend reaches the MCP with OAuth. Compares caución, money-market FCI and MEP/USD bond for an amount and term | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. One-button execute: validate → confirm → execute |
+| **M2** | Real net with fees and taxes. Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Trace timeline (Trigger, Data, Decision, Validation, Outcome). Deploy |
+| **M3** | Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation). Profile instruction |
+| **M4** | Shareable playbooks | Market-implied view (options IV, yield curve) | Standing rules, then optional modules |
+
+## First-hour checks
+
+- **Today is Saturday.** Ask a mentor whether the simulator will quote prices and accept orders at the 17:30 demo.
+- **Backend → MCP.** Test the OAuth login and stored token.
+- **Seed positions.** Fund the simulator account and buy the seed positions.
+- **Options chain.** `get_options_chain` for GGAL may come back empty or without greeks.
 
 ## Optional modules
 
@@ -69,4 +107,4 @@ These get added if the core is solid:
 
 - stop-loss/take-profit guardian
 - collections calendar (coupons, dividends, maturities)
-- options insurance
+- options insurance. It depends on GGAL's options chain having data. If it's empty, the hedge uses a USD bond plus a stop-loss.
