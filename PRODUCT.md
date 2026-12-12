@@ -38,7 +38,7 @@ Stress test ──context──▶ Recomendador ──plan──▶ Auto inverso
 
 - **Input:** an intent in plain language ("tengo $1.000.000 para 30 días", "quiero pasar pesos a dólares"), plus the Stress test's risk context when there is one.
 - **How:** it compares the options in order of priority:
-  1. caución, and MEP or a USD bond
+  1. caución, a LECAP or bond, and MEP
   2. money-market FCIs. `get_fci_funds` returns no yields, so the yield is derived from the fund's unit-price history. If there is none, FCIs stay out of the ranking
   3. other FCIs, bills, bonds and CCL
 
@@ -52,7 +52,7 @@ Stress test ──context──▶ Recomendador ──plan──▶ Auto inverso
 **Value:** it executes the plan for you, and nothing runs without being validated, explained and recorded.
 
 - **Input:** first, the chosen recommendation with one button. Later, standing rules the user defines ("keep idle cash in caución", "if the Stress test flags a devaluation risk, move 30% to MEP").
-- **Profile:** the profile the user picked is given to the AI as an instruction it must respect (in the prompt, not enforced in code). If a request goes against it, the AI declines and explains why.
+- **Profile:** the profile the user picked is first given to the AI as an instruction, so it doesn't even propose anything against it. Later it is also enforced in code: an allow-list of instrument types per profile, checked before any `validate_*` call (conservador: caución, LECAP, USD bonds and MEP · moderado: the same plus peso bonds · agresivo: everything, options only to buy protective puts). A blocked order is explained ("Bloqueado: tu perfil no permite acciones. Pediste conservador.") and logged in the trace.
 - **How:** every action goes **validate → show cost and risk → confirm → execute → log**. It respects the IOL access mode, and in Confirm mode it hands the user the one-time link.
 - **Output:** executed operations, each with its full decision trace (see [Decision traceability](#decision-traceability)).
 - **IOL tools:** `validate_order`/`place_order`, `validate_caucion`/`place_caucion`, `validate_fci_subscription`/`subscribe_fci`, `create_stop_loss_or_take_profit`, `get_order_status`, `get_activities`.
@@ -68,7 +68,7 @@ Each trace records:
 3. **Reasoning:** the steps taken, in plain language. For example: "classified as devaluation → closest analog PASO 2019 → banks −47% in that window".
 4. **Alternatives:** every option it considered, its numbers, and why each was ranked where it is or discarded.
 5. **Decision:** what it chose and why.
-6. **Validation:** the `validate_*` result, with costs, fees and taxes.
+6. **Validation:** the profile policy check (once it is in code), then the `validate_*` result, with costs, fees and taxes.
 7. **Confirmation:** who confirmed, how (in the app or via a one-time link) and when.
 8. **Outcome:** what was executed, the order ID, and its status from `get_order_status`.
 
@@ -87,13 +87,14 @@ Build order: Trigger, Data, Decision, Validation and Outcome first; then Reasoni
 
 ## Build plan
 
-Nothing is cut. We build in order of value, and we demo whatever we reach. Each of the three devs owns one track. Each track ships a working MVP first, then adds milestones toward the end goal.
+Nothing is cut. We build in order of value, and we demo whatever we reach. First we build a shared base together (M0). Then each dev owns one track, ships a working MVP first, and adds milestones toward the end goal.
 
-| | Track 1: Recomendador + backend | Track 2: Stress test | Track 3: Auto inversor + app |
+| | Track 1: Recomendador + backend (@EliseoAlanis) | Track 2: Stress test (@Santiago-Garrote) | Track 3: Auto inversor + app (@Santino2005) |
 |---|---|---|---|
-| **M1 (MVP)** | Backend reaches the MCP with OAuth. Compares caución and MEP/USD bond for an amount and term, net of fees ("antes de impuestos") | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. One-button execute: validate → confirm → execute |
-| **M2** | Money-market FCIs (yield from unit-price history). Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Trace timeline (Trigger, Data, Decision, Validation, Outcome). Deploy |
-| **M3** | Taxes in the net. Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation). Profile instruction |
+| **M0 (all three, together)** | Backend MCP client (OAuth once, stored token) | Empty app deployed on Vercel | Shared trace format |
+| **M1 (MVP)** | Compares caución, a LECAP or bond, and MEP for an amount and term, net of fees ("antes de impuestos") | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. Profile picker, given to the AI as an instruction. One-button execute: validate → confirm → execute |
+| **M2** | Money-market FCIs (yield from unit-price history). Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Profile policy in code (allow-list checked before `validate_*`). Trace timeline (Trigger, Data, Decision, Validation, Outcome) |
+| **M3** | Taxes in the net. Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation) |
 | **M4** | Shareable playbooks | Market-implied view (options IV, yield curve) | Standing rules, then optional modules |
 
 ## First-hour checks
