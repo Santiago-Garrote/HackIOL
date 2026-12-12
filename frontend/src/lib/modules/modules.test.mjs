@@ -3,7 +3,16 @@
 // Node 23.6+ importa el .ts directo (type stripping).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyShock, evaluateGuardian, guardianSellOption, guardianTraceRequest, liveTriggerArgs } from "./guardian.ts";
+import {
+  applyShock,
+  evaluateGuardian,
+  guardPrice,
+  guardsFor,
+  guardianSellOption,
+  guardianTraceRequest,
+  liveTriggerArgs,
+  withQuotes,
+} from "./guardian.ts";
 import { collectionTraceRequest, totalEstimated, upcomingCollections, withoutCollections } from "./collections.ts";
 import { insuranceOption, insuranceTraceRequest, suggestProtectivePut } from "./insurance.ts";
 
@@ -35,6 +44,39 @@ test("guardián: reglas de activos que no tenés se ignoran; ordena por la varia
     [{ symbol: "PAMP", stopLossPct: 0.01 }, { symbol: "GGAL", stopLossPct: 0.05 }, { symbol: "YPFD", takeProfitPct: 0.05 }],
   );
   assert.deepEqual(alerts.map((a) => a.symbol), ["YPFD", "GGAL"]);
+});
+
+test("guardián: con el precio real de IOL salta el stop-loss aunque la cartera diga otra cosa", () => {
+  // La cartera trae un precio viejo (sin caída); IOL cotiza GGAL 12 % abajo de la compra.
+  const stale = { ...ggal, price: 5000 };
+  const rules = [{ symbol: "GGAL", stopLossPct: 0.1, takeProfitPct: 0.2 }];
+  assert.deepEqual(evaluateGuardian([stale], rules), []);
+  const live = withQuotes([stale], [{ symbol: "GGAL", price: 4400, variationPct: -3.2, time: "2026-12-12T15:00:00-03:00" }]);
+  const [alert] = evaluateGuardian(live, rules);
+  assert.equal(alert.trigger, "stop_loss");
+  assert.equal(alert.price, 4400);
+  assert.equal(alert.proceeds, 440_000);
+  assert.equal(stale.price, 5000, "no toca la posición original");
+});
+
+test("guardián: sin cotización (o cotización inválida) queda el precio de la cartera", () => {
+  const live = withQuotes([ggal, ypf], [{ symbol: "ypfd", price: 6100, variationPct: null, time: null }, { symbol: "GGAL", price: 0, variationPct: null, time: null }]);
+  assert.equal(live[0].price, ggal.price);
+  assert.equal(live[1].price, 6100);
+  const [tp] = evaluateGuardian(live, [{ symbol: "YPFD", takeProfitPct: 0.2 }]);
+  assert.equal(tp.trigger, "take_profit");
+});
+
+test("guardián: precio de los SL/TP armados en IOL y filtro por activo", () => {
+  const sl = { id: "1", symbol: "GGAL", type: "stop_loss", condition: "price", triggerPrice: 4460, referencePrice: null, quantity: 100, enabled: true };
+  const tpPct = { id: "2", symbol: "YPFD", type: "take_profit", condition: "percent", triggerPrice: 15, referencePrice: 5000, quantity: 85, enabled: true };
+  const slPct = { ...tpPct, id: "3", type: "stop_loss", triggerPrice: 10 };
+  const off = { ...sl, id: "4", enabled: false };
+  assert.equal(guardPrice(sl), 4460);
+  assert.ok(Math.abs(guardPrice(tpPct) - 5750) < 1e-9);
+  assert.ok(Math.abs(guardPrice(slPct) - 4500) < 1e-9);
+  assert.equal(guardPrice({ ...tpPct, referencePrice: null }), null);
+  assert.deepEqual(guardsFor("ggal", [sl, tpPct, off]).map((g) => g.id), ["1"]);
 });
 
 test("guardián: la simulación mueve los precios sin tocar los originales", () => {

@@ -64,3 +64,34 @@ export interface ModuleTraceRequest {
   alternatives?: AlternativeItem[];
   decision: { summary: string; why: string };
 }
+
+/** Último precio de un activo (`GET /quotes`, de `get_asset_quote` BCBA t1). */
+export interface Quote {
+  symbol: string;
+  /** Precio por unidad, en pesos. */
+  price: number;
+  /** Variación del día en %, como la informa IOL (0.83 = +0,83 %). */
+  variationPct: number | null;
+  /** Hora de la última operación (ISO), si IOL la informa. */
+  time: string | null;
+}
+
+export interface QuotesResponse {
+  quotes: Quote[];
+  /** Símbolos pedidos que IOL no cotizó. */
+  missing: string[];
+  asOf: string;
+}
+
+/** Un SL/TP o alarma que ya está armado en la cuenta de IOL (`get_stop_loss_and_take_profit`). */
+export interface IolGuard {
+  id: string;
+  symbol: string;
+  type: "stop_loss" | "take_profit" | "alarm";
+  /** "price": `triggerPrice` es el precio; "percent": es un % desde `referencePrice`. */
+  condition: "price" | "percent";
+  triggerPrice: number | null;
+  referencePrice: number | null;
+  quantity: number | null;
+  enabled: boolean;
+}
