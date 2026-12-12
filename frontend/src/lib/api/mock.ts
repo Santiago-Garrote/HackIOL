@@ -10,6 +10,7 @@ import type {
   TraceStepKind,
 } from "@/lib/contracts";
 import type { Api } from "./client";
+import { readLocalRules, writeLocalRules } from "@/lib/localRules";
 import { checkPolicy, PROFILE_ALLOW_LIST } from "@/lib/policy";
 import { shockText } from "@/lib/riskContext";
 import { formatARS, formatChange, formatMoney, formatQuote, formatUSD } from "@/lib/format";
@@ -528,6 +529,15 @@ export const mockApi: Api = {
   async listTraces() {
     await delay(200);
     return [...traces.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((t) => structuredClone(t));
+  },
+
+  async getRules() {
+    return readLocalRules();
+  },
+
+  async saveRules(rules) {
+    writeLocalRules(rules);
+    return rules;
   },
 };
 
