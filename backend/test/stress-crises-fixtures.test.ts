@@ -3,68 +3,48 @@ import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { RecommendResponse, StressResponse } from "../src/contracts.js";
 import { FixtureMcpClient } from "../src/mcp/fixture-client.js";
-import { CRISES } from "../src/stress/crises.js";
+import type { Crisis } from "../src/stress/crises.js";
+import { FIXTURE_CRISES, discoverAs, withAssetInfo } from "./stress-fakes.js";
 
 /**
- * Modo fixture (#M1-S7): cada crisis del catálogo tiene sus `get_price_history` grabados en
- * `fixtures/mcp/`, así que `/stress` responde sin cuenta para cualquier titular con análogo.
+ * Modo fixture (#M1-S7): las ventanas de `FIXTURE_CRISES` tienen sus `get_price_history` grabados
+ * en `fixtures/mcp/`. La búsqueda del antecedente se inyecta (`discover`), así que no hay red.
  */
-const app = createApp({ config: loadConfig({}), mcp: new FixtureMcpClient() });
+const appFor = (c: Crisis) => createApp({ config: loadConfig({}), mcp: withAssetInfo(), discover: discoverAs(c) });
 
-const post = (path: string, body: unknown) =>
+const post = (app: ReturnType<typeof createApp>, path: string, body: unknown) =>
   app.request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 beforeAll(() => {
-  // Clasificador por palabras clave: sin red y determinístico.
   vi.stubEnv("ANTHROPIC_API_KEY", "");
+  vi.stubEnv("CLAUDE_CLI", "");
 });
 afterAll(() => {
   vi.unstubAllEnvs();
 });
 
-/** Un titular por crisis que el clasificador por palabras clave lleva a ese id. */
-const HEADLINES: Record<string, string> = {
-  "cepo-2015": "Levantan el cepo cambiario",
-  "corrida-2018": "Corrida cambiaria y vuelta al FMI",
-  "paso-2019": "Sorpresa electoral en las PASO: reperfilan la deuda",
-  "elecciones-2021": "Derrota oficialista en las legislativas",
-  "paso-2023": "Milei gana las PASO y el BCRA devalúa",
-  "devaluacion-2023": "Devaluación del 50% y ajuste fiscal del nuevo gobierno",
-};
-
-describe("POST /stress en modo fixture para todas las crisis del catálogo", () => {
-  it("hay un titular de prueba por cada crisis", () => {
-    expect(Object.keys(HEADLINES).sort()).toEqual(CRISES.map((c) => c.id).sort());
-  });
-
-  it.each(CRISES.map((c) => [c.id, HEADLINES[c.id]] as const))("%s: cartera", async (id, headline) => {
-    const res = await post("/stress", { headline, profile: "moderado" });
+describe("POST /stress en modo fixture para cada ventana grabada", () => {
+  it.each(FIXTURE_CRISES.map((c) => [c.id, c] as const))("%s: cartera", async (id, crisis) => {
+    const res = await post(appFor(crisis), "/stress", { headline: `Titular parecido a ${crisis.name}`, profile: "moderado" });
     expect(res.status).toBe(200);
     const body = (await res.json()) as StressResponse;
     expect(body.analog?.id).toBe(id);
     expect(body.noPrecedent).toBe(false);
-    // Las 6 posiciones de la cartera se miden (directo o por proxy); al menos una se mueve.
+    // Las 6 posiciones de la cartera aparecen (medidas, por proxy o "sin datos"); al menos una se mueve.
     expect(body.impacts.length).toBe(6);
     expect(body.impacts.some((i) => i.shockPct !== 0)).toBe(true);
   });
 
-  it.each(CRISES.map((c) => [c.id, HEADLINES[c.id]] as const))("%s: opciones del Recomendador", async (id, headline) => {
-    const rec = (await (await post("/recommend", { text: "Tengo $1.000.000 para 30 días", profile: "moderado" })).json()) as RecommendResponse;
+  it.each(FIXTURE_CRISES.map((c) => [c.id, c] as const))("%s: opciones del Recomendador", async (id, crisis) => {
+    const app = appFor(crisis);
+    const rec = (await (await post(app, "/recommend", { text: "Tengo $1.000.000 para 30 días", profile: "moderado" })).json()) as RecommendResponse;
     const ids = rec.options.map((o) => o.id);
-    const res = await post("/stress", { headline, profile: "moderado", optionIds: ids });
+    const res = await post(app, "/stress", { headline: `Titular parecido a ${crisis.name}`, profile: "moderado", optionIds: ids });
     expect(res.status).toBe(200);
     const body = (await res.json()) as StressResponse;
     expect(body.analog?.id).toBe(id);
     expect(body.impacts.length).toBe(ids.length);
     const mep = rec.options.find((o) => o.kind === "mep");
     if (mep) expect(body.impacts.find((i) => i.label.startsWith(mep.title))!.shockPct).not.toBe(0);
-  });
-
-  it('"el dólar salta 30%" (ejemplo del frontend) responde 200 con impactos', async () => {
-    const res = await post("/stress", { headline: "el dólar salta 30%", profile: "moderado" });
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as StressResponse;
-    expect(body.analog?.id).toBe("paso-2023");
-    expect(body.impacts.some((i) => i.shockPct !== 0)).toBe(true);
   });
 });

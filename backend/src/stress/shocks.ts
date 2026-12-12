@@ -2,7 +2,7 @@ import type { McpClient } from "../mcp/types.js";
 import type { Crisis } from "./crises.js";
 import type { WebCitation, WebSearchOptions } from "../ai/web-search.js";
 import { suggestProxiesOnline } from "./classify-asset.js";
-import { DOLLAR_PAIRS, PROXIES, type AssetClass } from "./proxies.js";
+import { DOLLAR_PAIRS, type AssetClass } from "./proxies.js";
 
 /** Lo que devuelve `get_price_history` (ver docs/info/mcp.md). */
 interface PriceHistory {
@@ -16,8 +16,8 @@ export interface Shock {
   symbolUsed: string;
   /** Si `symbolUsed` es un proxy, el ticker que reemplaza. */
   proxy?: string;
-  /** De dónde salió el proxy: la tabla semilla `PROXIES` o una búsqueda en internet. */
-  proxySource?: "fija" | "internet";
+  /** De dónde salió el proxy: otro activo de la misma clase en la cartera/opciones, o internet. */
+  proxySource?: "cartera" | "internet";
   /** Fuentes de la búsqueda web, si el proxy salió de internet. */
   citations?: WebCitation[];
   first: { date: string; close: number };
@@ -50,8 +50,10 @@ async function windowCloses(mcp: McpClient, symbol: string, crisis: Crisis, log?
 
 /**
  * Shock de un símbolo en una crisis (#52): retorno entre el primer y el último cierre de la
- * ventana según `get_price_history`. Si el símbolo no tiene historia ahí, prueba los proxies de
- * su clase (#75) y lo marca con `proxy`. null si nada tiene datos.
+ * ventana según `get_price_history`. Si el símbolo no tiene historia ahí, prueba como proxy (#75)
+ * los activos de la misma clase que ya están en la cartera u opciones (`peers`) y después los
+ * comparables que sugiera una búsqueda en internet, siempre validados con `get_price_history`.
+ * null si nada tiene datos.
  */
 export async function computeShock(
   mcp: McpClient,
@@ -59,18 +61,18 @@ export async function computeShock(
   crisis: Crisis,
   assetClass?: AssetClass,
   log?: ToolCall[],
-  opts: { web?: WebSearchOptions & { noWeb?: boolean } } = {},
+  opts: { web?: WebSearchOptions & { noWeb?: boolean }; peers?: string[] } = {},
 ): Promise<Shock | null> {
   const own = await windowCloses(mcp, symbol, crisis, log);
   if (own) return { pct: own.last.close / own.first.close - 1, symbolUsed: symbol, ...own };
   const tried = new Set([symbol]);
-  for (const candidate of assetClass ? PROXIES[assetClass] : []) {
+  for (const candidate of opts.peers ?? []) {
     if (tried.has(candidate)) continue;
     tried.add(candidate);
-    const w = await windowCloses(mcp, candidate, crisis, log);
-    if (w) return { pct: w.last.close / w.first.close - 1, symbolUsed: candidate, proxy: symbol, proxySource: "fija", ...w };
+    const w = await windowCloses(mcp, candidate, crisis, log).catch(() => null);
+    if (w) return { pct: w.last.close / w.first.close - 1, symbolUsed: candidate, proxy: symbol, proxySource: "cartera", ...w };
   }
-  // Ningún proxy de la tabla semilla tiene datos: pedimos comparables a internet y los probamos en IOL.
+  // Nada de la cartera sirve: pedimos comparables a internet y los probamos en IOL.
   if (!assetClass || assetClass === "pesos" || opts.web?.noWeb) return null;
   const online = await suggestProxiesOnline(symbol, assetClass, crisis.window, opts.web);
   for (const candidate of online?.symbols ?? []) {
