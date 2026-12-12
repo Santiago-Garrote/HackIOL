@@ -1,0 +1,226 @@
+/**
+ * Contratos compartidos entre el frontend y el backend.
+ *
+ * PROVISORIO: espejo de lo que definen #22 (Option contract), #23 (Trace contract)
+ * y #25 (API contract with mocks). Cuando esos issues se mergeen, este archivo se
+ * alinea con ellos. Cualquier cambio acá avisalo en el canal del equipo.
+ */
+
+export type Currency = "ARS" | "USD";
+
+export interface Money {
+  currency: Currency;
+  amount: number;
+}
+
+export type Profile = "conservador" | "moderado" | "agresivo";
+
+export const PROFILES: Profile[] = ["conservador", "moderado", "agresivo"];
+
+export type InstrumentKind =
+  | "caucion"
+  | "lecap"
+  | "bono_usd"
+  | "bono_ars"
+  | "mep"
+  | "accion"
+  | "cedear"
+  | "opcion"
+  | "fci";
+
+export type RiskLevel = "bajo" | "medio" | "alto";
+
+/** Lo que haría falta mandarle a IOL para ejecutar una opción. */
+export type OrderIntent =
+  | {
+      type: "order";
+      symbol: string;
+      market: "BCBA" | "NYSE" | "NASDAQ";
+      side: "buy" | "sell";
+      amount?: number;
+      quantity?: number;
+      settlementTerm: "t0" | "t1";
+    }
+  | {
+      type: "caucion";
+      currency: Currency;
+      amount: number;
+      termDays: number;
+    };
+
+/** Una opción del Recomendador (#22). */
+export interface Option {
+  id: string;
+  kind: InstrumentKind;
+  /** Ticker o nombre corto: "S29E7", "AL30 → AL30D", "Caución 1 día". */
+  instrument: string;
+  title: string;
+  amount: Money;
+  termDays: number;
+  /** Lo que tenés al final del plazo, neto de comisiones y antes de impuestos. */
+  finalAmount: Money;
+  /**
+   * Ganancia neta. En opciones que quedan en otra moneda (dólar MEP) viene en esa
+   * moneda y es lo que tenés al final: la ganancia en pesos depende del dólar futuro.
+   */
+  netResult: Money;
+  /** Tasa nominal anual, decimal (0.26 = 26%). */
+  tna?: number;
+  fees: Money;
+  riskLevel: RiskLevel;
+  risks: string[];
+  /** Explicación en castellano llano. */
+  explanation: string;
+  /** Dólar MEP a partir del cual pasarse a dólares hubiera convenido más. */
+  breakevenMep?: number;
+  order: OrderIntent;
+  traceId: string;
+}
+
+// ---------- Recomendador ----------
+
+export interface RecommendRequest {
+  /** Lo que escribe el usuario: "Tengo $1.000.000 para 30 días". */
+  text: string;
+  profile: Profile;
+  /** Traza de donde viene el pedido (por ejemplo, el stress test que lo motivó). La nueva traza la enlaza (#87). */
+  fromTraceId?: string;
+}
+
+export interface RecommendResponse {
+  intent: { amount: Money; termDays: number; goal?: string };
+  options: Option[];
+  /** Dólar MEP usado para comparar. */
+  mep: number;
+  asOf: string;
+  traceId: string;
+}
+
+// ---------- Stress test ----------
+
+export interface CrisisAnalog {
+  id: string;
+  name: string;
+  /** Fecha del evento, YYYY-MM-DD. */
+  date: string;
+  /** Por qué la IA eligió esta crisis. */
+  reason: string;
+}
+
+export interface PositionImpact {
+  label: string;
+  symbol?: string;
+  assetClass: string;
+  /** Movimiento en el análogo, decimal (-0.47 = -47%). */
+  shockPct: number;
+  /** Impacto en pesos de la posición si se repite. */
+  impact: Money;
+  /** true si se usó un activo equivalente porque este no existía en la crisis. */
+  proxy?: boolean;
+}
+
+export interface StressRequest {
+  headline: string;
+  profile: Profile;
+  /** Si viene, estresa estas opciones del Recomendador en vez de la cartera. */
+  optionIds?: string[];
+}
+
+export interface StressResponse {
+  headline: string;
+  analog: CrisisAnalog | null;
+  /** true si ninguna crisis del catálogo encaja: los números son genéricos. */
+  noPrecedent: boolean;
+  impacts: PositionImpact[];
+  total: { pct: number; amount: Money };
+  /** Valor de la cartera (o de las opciones estresadas) hoy, en pesos. */
+  portfolioValue?: Money;
+  traceId: string;
+}
+
+// ---------- Ejecución ----------
+
+export interface ExecuteValidateRequest {
+  option: Option;
+  profile: Profile;
+  /** Token de la DDJJ aceptada, si hizo falta (ver #64). */
+  ddjjAcceptToken?: string;
+}
+
+export interface ExecutionCost {
+  amount: Money;
+  fees: Money;
+  taxes?: Money;
+  total: Money;
+}
+
+export type ExecuteValidateResponse =
+  | { status: "ok"; validationId: string; cost: ExecutionCost; risks: string[]; traceId: string }
+  | { status: "confirmation_url"; confirmationUrl: string; cost: ExecutionCost; risks: string[]; traceId: string }
+  | { status: "requires_ddjj"; ddjj: { requestToken: string; title: string; text: string }; traceId: string }
+  | { status: "blocked"; reason: string; traceId: string };
+
+export interface ExecuteConfirmRequest {
+  validationId: string;
+  traceId: string;
+}
+
+export type OrderState = "pending" | "partially_filled" | "filled" | "cancelled" | "rejected";
+
+export interface OrderStatus {
+  orderId: string;
+  state: OrderState;
+  detail?: string;
+  updatedAt: string;
+}
+
+export interface ExecuteConfirmResponse {
+  orderId: string;
+  status: OrderStatus;
+  traceId: string;
+}
+
+export interface AcceptDdjjRequest {
+  requestToken: string;
+  traceId: string;
+}
+
+export interface AcceptDdjjResponse {
+  ddjjAcceptToken: string;
+}
+
+// ---------- Traza (#23) ----------
+
+export type TraceStepKind =
+  | "trigger"
+  | "data"
+  | "reasoning"
+  | "alternatives"
+  | "decision"
+  | "validation"
+  | "confirmation"
+  | "outcome";
+
+export interface TraceStep {
+  step: TraceStepKind;
+  at: string;
+  summary: string;
+  detail?: unknown;
+}
+
+export interface Trace {
+  id: string;
+  kind: "recommend" | "stress" | "execute";
+  createdAt: string;
+  /** Ids de trazas relacionadas (por ejemplo, la recomendación que originó una ejecución). */
+  links: string[];
+  steps: TraceStep[];
+}
+
+// ---------- Cuenta ----------
+
+export interface Balance {
+  ars: number;
+  usd: number;
+  asOf: string;
+}
