@@ -171,9 +171,9 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
     const explanation =
       `Comprás la ${name} ${point.ticker}, una letra del Tesoro en pesos a tasa fija. ` +
       `Si la tenés hasta que vence (${maturity}, en ${days} días), por tus ${pesos(amount.amount)} ` +
-      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}` +
-      (tna !== undefined ? `, una TNA de ${percent(tna)}` : "") +
-      `, neto de una comisión estimada de ${pesos(fees)} y antes de impuestos.`;
+      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}, neto de una comisión estimada de ${pesos(fees)} ` +
+      `y antes de impuestos.` +
+      (tna !== undefined ? ` La letra rinde una TNA de ${percent(tna)} antes de la comisión.` : "");
 
     addStep(traceId, "decision", `${name} ${point.ticker}: vence el ${maturity}, el más cerca de ${termDays} días`, {
       ticker: point.ticker,
