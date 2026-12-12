@@ -22,3 +22,23 @@ Read the relevant file when a task needs it. Don't guess.
 
 - Before any order, caución or FCI operation, call the matching `validate_*` tool. Never call `accept_ddjj` without the user's explicit yes.
 - `docs/info/mcp.md` was checked against the live server. If a tool's behavior differs from that file, trust the live tool and update the doc.
+
+## Git workflow
+
+Work is split into milestones (M0–M4), epics and stories. See the build plan in `PRODUCT.md`. Each level has its own branch, and each branch merges into the one above it through a PR:
+
+```
+main
+ └─ milestone/m1                  ← PR to main = release
+     └─ epic/m1-r1-recomendador    ← PR to milestone/m1
+         └─ story/m1-r2-caucion    ← PR to epic/m1-r1-recomendador
+```
+
+- **Naming:** `milestone/m<N>`, `epic/m<N>-<epic id>-<slug>`, `story/m<N>-<story id>-<slug>`. Always use the prefixes: Git can't hold a branch `m1` and a branch `m1/x` at the same time.
+- **Where to branch from:** a story branches from its epic, an epic from its milestone, a milestone from `main`.
+- **PRs:** every PR targets the branch it came from, never `main` directly. Only `milestone/*` branches merge into `main`.
+- **Blocked stories:** if a story is marked blocked, don't start it until its blocker is merged into the epic or milestone branch it needs.
+- **Releases:** merging a milestone into `main` triggers CI to build the Podman images and push them to GHCR, tagged with the milestone (`m0`, `m1`…).
+- **Containers:** Podman only, never Docker. Images are built from `Containerfile`s; run them locally with `podman-compose`.
+- **Environment:** run `nix develop` for the shared dev shell.
+- **Secrets:** `.env.example` is the template. Real values live encrypted in `secrets.enc.yaml` (sops + age, team keys in `.sops.yaml`). `nix run .#secrets` decrypts them into a local `.env`. Never commit `.env` or a private age key, and never print secret values.
