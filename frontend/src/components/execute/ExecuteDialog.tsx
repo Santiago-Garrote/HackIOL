@@ -38,6 +38,14 @@ export function ExecuteDialog({ option, flow, onClose }: { option: Option; flow:
         e.preventDefault();
         if (!locked) onClose();
       }}
+      onClose={() => {
+        // El navegador puede cerrarlo sin pasar por onCancel (por ejemplo, Esc dos veces seguidas).
+        // Si sigue abierto es el doble montaje de React en desarrollo: no hacemos nada.
+        const dialog = dialogRef.current;
+        if (!dialog || dialog.open) return;
+        if (locked) dialog.showModal();
+        else onClose();
+      }}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[var(--radius-card)] bg-surface text-ink shadow-xl backdrop:bg-navy/60"
     >
       <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
