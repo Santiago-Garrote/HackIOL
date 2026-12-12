@@ -10,6 +10,8 @@ import { MOCK_ANALOG_PASO, MOCK_AS_OF, MOCK_BALANCE, MOCK_IMPACTS_PASO, MOCK_MEP
  * Las opciones de dólar MEP piden DDJJ, como en IOL.
  */
 
+const PORTFOLIO_VALUE = 26_424_797.89;
+
 const ACCESS_MODE = process.env.NEXT_PUBLIC_MOCK_ACCESS_MODE === "confirm" ? "confirm" : "automatic";
 
 const delay = (ms = 500) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +100,8 @@ export const mockApi: Api = {
       analog: MOCK_ANALOG_PASO,
       noPrecedent: false,
       impacts: MOCK_IMPACTS_PASO,
-      total: { pct: totalAmount / 26_424_797.89, amount: { currency: "ARS", amount: totalAmount } },
+      total: { pct: totalAmount / PORTFOLIO_VALUE, amount: { currency: "ARS", amount: totalAmount } },
+      portfolioValue: { currency: "ARS", amount: PORTFOLIO_VALUE },
       traceId: trace.id,
     };
   },
