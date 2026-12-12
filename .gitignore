@@ -1,11 +1,9 @@
-# Environment / secrets
-.env
-.env.*
-!.env.example
+# Dotfiles are local-only by default (.envrc, .env, .gh/, .vscode/, ...)
+.*
+!.gitignore
 
 # Dependencies
 node_modules/
-.venv/
 venv/
 __pycache__/
 *.pyc
@@ -13,13 +11,9 @@ __pycache__/
 # Build output
 dist/
 build/
-.next/
 out/
 
-# Editors / OS
-.vscode/
-.idea/
-.DS_Store
+# Editors
 *.swp
 
 # Logs
