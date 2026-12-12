@@ -147,7 +147,6 @@ export function mockAcceptDdjj(req: AcceptDdjjRequest): AcceptDdjjResponse {
 
 export function mockConfirm(req: ExecuteConfirmRequest): ExecuteConfirmResponse {
   if (!validations.has(req.validationId)) throw new HttpError(409, "Validación inexistente o vencida");
-  validations.delete(req.validationId);
   addStep(req.traceId, "confirmation", "El usuario confirmó la operación");
   const orderId = newId("ord");
   orders.set(orderId, { createdAt: Date.now() });
