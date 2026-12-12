@@ -6,6 +6,7 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { Card, Delta } from "@/components/ui";
 import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { ImpactBreakdown } from "./ImpactBreakdown";
+import { MarketImpliedView } from "./MarketImpliedView";
 
 /** "2019-08-12" → "12/08/2019" sin pasar por Date (evita correrse un día por la zona horaria). */
 function formatDay(iso: string) {
@@ -34,6 +35,9 @@ export function StressResults({ result }: { result: StressResponse }) {
           </Link>
         </>
       )}
+
+      {/* Al lado del escenario histórico, lo que descuentan los precios de hoy (#91). */}
+      <MarketImpliedView />
 
       <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3">
         <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
