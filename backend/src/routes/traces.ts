@@ -3,11 +3,15 @@ import { HttpError } from "../http-error.js";
 import { getTrace } from "../traces/store.js";
 import type { RouteDeps } from "./deps.js";
 
-/** `GET /traces/:id` → `Trace`, de las que guardan los demás módulos en `traces/store.ts`. */
-export function tracesRoutes(_deps: RouteDeps) {
-  return new Hono().get("/traces/:id", (c) => {
-    const trace = getTrace(c.req.param("id"));
-    if (!trace) throw new HttpError(404, `Traza ${c.req.param("id")} no encontrada`);
+/**
+ * `GET /traces/:id` → `Trace`. Primero las de este proceso (`traces/store.ts`); si no está,
+ * la busca en `deps.traces` (Azure Storage, así sobrevive a un reinicio).
+ */
+export function tracesRoutes(deps: RouteDeps) {
+  return new Hono().get("/traces/:id", async (c) => {
+    const id = c.req.param("id");
+    const trace = getTrace(id) ?? (await deps.traces.get(id));
+    if (!trace) throw new HttpError(404, `Traza ${id} no encontrada`);
     return c.json(trace);
   });
 }
