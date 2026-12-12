@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { AccountStatement } from "@/components/cuenta/AccountStatement";
+import { IolAccountStatement } from "@/components/cuenta/IolAccountStatement";
 
 export const metadata: Metadata = {
-  title: "Estado de cuenta (concepto) · Blindame",
+  title: "Estado de Cuenta · Demo HackaIOL",
 };
 
 export default function CuentaPage() {
-  return <AccountStatement />;
+  return <IolAccountStatement />;
 }
