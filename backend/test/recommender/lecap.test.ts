@@ -16,12 +16,14 @@ describe("buildLecapOption", () => {
     expect(opt!.kind).toBe("lecap");
     expect(opt!.instrument).toBe("T15E7");
     expect(opt!.termDays).toBe(32);
-    // gain y annual_nominal_rate del fixture simulate_fixed_income_by_amount
-    expect(opt!.netResult).toEqual(ars(18805.8754979542));
-    expect(opt!.finalAmount.amount).toBeCloseTo(1_018_805.8754979542, 6);
+    // gain del fixture simulate_fixed_income_by_amount (18.805,88), menos la comisión estimada de 0,5%:
+    // se invierte 1.000.000 / 1,005 y se cobra (1.000.000 + gain) / 1,005.
+    expect(opt!.netResult).toEqual(ars(13737.19));
+    expect(opt!.finalAmount.amount).toBeCloseTo(1_013_737.19, 6);
     expect(opt!.finalAmount.amount - opt!.amount.amount).toBeCloseTo(opt!.netResult.amount, 6);
     expect(opt!.tna).toBeCloseTo(0.21440539350846688, 12);
-    expect(opt!.fees).toEqual(ars(0));
+    expect(opt!.fees).toEqual(ars(4975.12));
+    expect(opt!.risks.join(" ")).toMatch(/comisión es estimada: 0.5%/);
     expect(opt!.riskLevel).toBe("bajo");
     expect(opt!.risks.join(" ")).toMatch(/antes del vencimiento/);
     expect(opt!.risks.join(" ")).toMatch(/soberano en pesos/);
@@ -44,7 +46,7 @@ describe("buildLecapOption", () => {
     expect(opt!.instrument).toBe("S16F7");
     expect(opt!.title).toMatch(/^LECAP que vence el 16\/02\/2027/);
     expect(opt!.termDays).toBe(64);
-    expect(opt!.netResult.amount).toBeCloseTo(22383.33667265193, 6);
+    expect(opt!.netResult.amount).toBeCloseTo(19784.41, 6);
     expect(opt!.tna).toBeCloseTo(0.256986332624872, 12);
   });
 

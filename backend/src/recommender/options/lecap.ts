@@ -1,6 +1,7 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
+import { ORDER_FEE_RATE, splitOrderFee } from "./fees.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -86,6 +87,7 @@ function formatDate(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 const percent = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
 
@@ -125,8 +127,6 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
     if (sim.payment_currency !== "ARS" || !(sim.total_to_collect > 0)) return null;
     addStep(traceId, "data", `Simulación de IOL: ${point.ticker} por ${pesos(amount.amount)}`, sim);
 
-    // Comisiones: solo si IOL las informa al validar la orden. Hoy el simulador pide DDJJ antes de
-    // validar y no devuelve costo, así que quedan en 0 y la explicación lo dice.
     const order = {
       type: "order" as const,
       symbol: point.ticker,
@@ -150,11 +150,18 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
     } catch (err) {
       validation = { error: err instanceof Error ? err.message : String(err) };
     }
-    const fees = 0;
-    addStep(traceId, "data", "Comisión de la LECAP: IOL no la informa antes de la DDJJ, no se incluye", validation);
+    // IOL no informa la comisión antes de la DDJJ: usamos la misma estimación que MEP, una sola punta
+    // porque la letra se tiene al vencimiento. Orden por monto: la comisión sale del mismo monto.
+    const { invested, fee: fees } = splitOrderFee(amount.amount);
+    addStep(
+      traceId,
+      "data",
+      `Comisión de la LECAP estimada en ${ORDER_FEE_RATE * 100}% (IOL no la informa antes de la DDJJ)`,
+      { feeRate: ORDER_FEE_RATE, fees, validation },
+    );
 
-    const netResult = sim.gain - fees;
-    const finalAmount = amount.amount + netResult;
+    const finalAmount = (amount.amount + sim.gain) * (invested / amount.amount);
+    const netResult = finalAmount - amount.amount;
     // Para letras (BILL) el simulador devuelve annual_nominal_rate = 0: se usa la TNA de la curva.
     const tna = sim.annual_nominal_rate > 0 ? sim.annual_nominal_rate : (point.tna ?? undefined);
     const name = sim.instrument_type === "BILL" ? "LECAP" : "BONCAP";
@@ -164,9 +171,9 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
     const explanation =
       `Comprás la ${name} ${point.ticker}, una letra del Tesoro en pesos a tasa fija. ` +
       `Si la tenés hasta que vence (${maturity}, en ${days} días), por tus ${pesos(amount.amount)} ` +
-      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}` +
-      (tna !== undefined ? `, una TNA de ${percent(tna)}` : "") +
-      `, antes de impuestos. La comisión de IOL no está incluida: la ves exacta al validar la orden.`;
+      `cobrás ${pesos(finalAmount)}: ganás ${pesos(netResult)}, neto de una comisión estimada de ${pesos(fees)} ` +
+      `y antes de impuestos.` +
+      (tna !== undefined ? ` La letra rinde una TNA de ${percent(tna)} antes de la comisión.` : "");
 
     addStep(traceId, "decision", `${name} ${point.ticker}: vence el ${maturity}, el más cerca de ${termDays} días`, {
       ticker: point.ticker,
@@ -183,14 +190,15 @@ export async function buildLecapOption(intent: Intent, mcp: McpClient, traceId: 
       title: `${name} que vence el ${maturity}`,
       amount: { currency: "ARS", amount: amount.amount },
       termDays: days,
-      finalAmount: { currency: "ARS", amount: finalAmount },
-      netResult: { currency: "ARS", amount: netResult },
+      finalAmount: { currency: "ARS", amount: round2(finalAmount) },
+      netResult: { currency: "ARS", amount: round2(netResult) },
       ...(tna !== undefined ? { tna } : {}),
-      fees: { currency: "ARS", amount: fees },
+      fees: { currency: "ARS", amount: round2(fees) },
       riskLevel: "bajo",
       risks: [
         "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
         "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
+        `La comisión es estimada: ${ORDER_FEE_RATE * 100}% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.`,
       ],
       explanation,
       order,

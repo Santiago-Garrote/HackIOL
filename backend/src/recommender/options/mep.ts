@@ -1,17 +1,15 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
+import { ORDER_FEE_RATE } from "./fees.js";
 
 type Intent = RecommendResponse["intent"];
 
 /**
  * Comisión de IOL por cada punta (compra de AL30 en pesos y venta de AL30D en dólares).
- * `validate_order` no devuelve comisiones (ni cuando valida ni cuando pide DDJJ), así que
- * usamos la tarifa que IOL cobró en órdenes reales del simulador el 12/12/2026
- * (`get_order_status`): compra AL30 #24550, 3.498,94 / 699.788,74 = 0,5%; compra AL30D
- * #24646, US$4,49 / US$898,30 = 0,5%.
+ * Es la misma estimación que usa la LECAP: ver `ORDER_FEE_RATE` en `fees.ts`.
  */
-export const MEP_FEE_RATE = 0.005;
+export const MEP_FEE_RATE = ORDER_FEE_RATE;
 
 const MARKET = "BCBA";
 const TERM = "t1";
