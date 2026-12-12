@@ -10,3 +10,7 @@ Guardá la respuesta tal cual la devuelve la tool, con su envoltorio (`{"result"
 | Archivo | Tool | Origen |
 |---------|------|--------|
 | `get_caucion_rates.json` | `get_caucion_rates` (ARS, colocadora) | Simulador, 12/12/2026 |
+| `get_caucion_rate__caucion_type=colocadora__currency=ARS__days=<N>.json` (N = 1, 7, 14, 30, 60) | `get_caucion_rate` (ARS, colocadora, N días) | Simulador, 12/12/2026 |
+| `get_caucion_rate__caucion_type=colocadora__currency=ARS__days=180.json` | `get_caucion_rate` a 180 días: `{"error": "No term available…"}` | Simulador, 12/12/2026 |
+| `validate_caucion__amount=1000000__caucion_type=colocadora__currency=ARS__days=<N>.json` (N = 1, 30) | `validate_caucion` ($1.000.000, ARS, colocadora). Solo trae `valid` y `validation_id`: **no informa comisiones** | Simulador, 12/12/2026 |
+| `validate_caucion.json` | `validate_caucion` para cualquier monto y plazo (copia de la de 30 días) | Simulador, 12/12/2026 |
