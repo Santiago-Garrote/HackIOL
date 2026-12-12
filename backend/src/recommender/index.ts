@@ -5,11 +5,15 @@ import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
 import { applyAdjustments } from "./adjustments.js";
 import { applyTaxes } from "./taxes.js";
+import { buildBondArsOption } from "./options/bond-ars.js";
+import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
+import { buildCclOption } from "./options/ccl.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
-import { comparableNetArs, rankOptions } from "./ranker.js";
+import { comparableNetArs } from "./ranker.js";
+import { rankWithRiskContext } from "./risk-context.js";
 import { tracedMcp } from "./traced-mcp.js";
 
 type Builder = (intent: Intent, mcp: McpClient, traceId: string) => Promise<Option | null>;
@@ -19,6 +23,9 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+  { name: "bono en pesos", discardPrefix: "Bono en pesos descartado: ", build: buildBondArsOption },
+  { name: "bono en dólares", discardPrefix: "Bono en dólares descartado: ", build: buildBondUsdOption },
+  { name: "dólar CCL", discardPrefix: "CCL descartada: ", build: buildCclOption },
 ];
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
@@ -62,7 +69,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const options = applyTaxes(rankOptions(applyAdjustments(usable, { mep }), { profile: req.profile, mep }), { mep });
+  const options = applyTaxes(rankWithRiskContext(applyAdjustments(usable, { mep }), { profile: req.profile, mep }, req.riskContext, traceId), { mep });
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);

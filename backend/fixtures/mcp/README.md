@@ -37,3 +37,7 @@ Para regrabar, con el simulador abierto:
 ```
 MCP_TOKEN_FILE=<token> npx tsx scripts/record-demo.ts
 ```
+
+### #81: bonos y CCL (grabado el 12/12/2026 ~15:48 ART)
+
+`record-demo.ts` volvió a grabar todo lo de la demo y sumó lo que usan las opciones nuevas: la curva CER (`get_yield_curve__curve_id=ars-cer-soberana.json`), las simulaciones de X29E7 (bono en pesos) y AL30D (bono en dólares) para los tres montos, y las cotizaciones de GD30 y GD30C (dólar CCL).
