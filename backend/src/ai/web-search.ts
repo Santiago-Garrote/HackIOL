@@ -1,0 +1,77 @@
+/**
+ * Pregunta a Claude con la herramienta de búsqueda web de Anthropic (server tool `web_search`).
+ * Se usa para reemplazar datos fijos (catálogo de crisis, reglas de impuestos, sectores) por
+ * información buscada en internet, siempre con un fallback local si no hay key o la API falla.
+ *
+ * Sin dependencias: `fetch` directo a la Messages API. En tests se pasa `fetchImpl`.
+ */
+export interface WebCitation {
+  url: string;
+  title?: string;
+}
+
+export interface WebAnswer {
+  /** Texto final del modelo (concatenación de los bloques de texto). */
+  text: string;
+  /** Fuentes que el modelo citó. */
+  citations: WebCitation[];
+}
+
+export interface WebSearchOptions {
+  apiKey?: string;
+  fetchImpl?: typeof fetch;
+  model?: string;
+  /** Máximo de búsquedas por pregunta. */
+  maxUses?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  system?: string;
+}
+
+export const WEB_SEARCH_MODEL = "claude-sonnet-5-5";
+
+/** `null` si no hay API key: el llamador usa su fallback local. Tira error si la API falla. */
+export async function askWithWebSearch(prompt: string, opts: WebSearchOptions = {}): Promise<WebAnswer | null> {
+  const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+  const doFetch = opts.fetchImpl ?? fetch;
+  const res = await doFetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: opts.model ?? WEB_SEARCH_MODEL,
+      max_tokens: opts.maxTokens ?? 1500,
+      ...(opts.system ? { system: opts.system } : {}),
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: opts.maxUses ?? 3 }],
+      messages: [{ role: "user", content: prompt }],
+    }),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+  });
+  if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
+  const body = (await res.json()) as { content?: Array<{ type: string; text?: string; citations?: Array<{ url?: string; title?: string }> }> };
+  const blocks = body.content ?? [];
+  const text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
+  const seen = new Set<string>();
+  const citations: WebCitation[] = [];
+  for (const b of blocks) {
+    for (const c of b.citations ?? []) {
+      if (c.url && !seen.has(c.url)) {
+        seen.add(c.url);
+        citations.push({ url: c.url, ...(c.title ? { title: c.title } : {}) });
+      }
+    }
+  }
+  return { text, citations };
+}
+
+/** Saca el primer objeto JSON de un texto (tolera ```json … ``` y texto alrededor). */
+export function extractJson<T = unknown>(text: string): T | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as T;
+  } catch {
+    return null;
+  }
+}
