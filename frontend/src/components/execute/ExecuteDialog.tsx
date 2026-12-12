@@ -125,7 +125,7 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
           <CostBreakdown cost={validation.cost} />
           <RiskList risks={validation.risks} />
           <TraceDisclosure traceId={validation.traceId} />
-          <div className="rounded-2xl bg-primary-soft px-5 py-4 text-sm">
+          <div className="rounded-lg bg-primary-soft px-5 py-4 text-sm">
             <p className="font-semibold text-primary-dark">Tu cuenta está en modo &ldquo;Confirmar operaciones&rdquo;</p>
             <p className="mt-1 text-ink">
               Por seguridad, IOL no deja que Blindame ejecute por vos. La confirmás vos desde IOL con un link de un solo uso. Hasta
@@ -176,7 +176,7 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
     case "blocked":
       return (
         <>
-          <div role="alert" className="rounded-2xl bg-warn-soft px-5 py-4">
+          <div role="alert" className="rounded-lg bg-warn-soft px-5 py-4">
             <h3 className="text-lg font-bold text-warn">Bloqueado por tu perfil</h3>
             <p className="mt-1 text-ink">{phase.reason}</p>
           </div>
@@ -234,7 +234,7 @@ function DdjjPanel({
           Antes de seguir tenés que leerla y aceptarla vos. Tiene efecto legal: si no estás de acuerdo, cancelá y no se hace nada.
         </p>
       </div>
-      <section aria-labelledby={textId} className="rounded-2xl border border-line">
+      <section aria-labelledby={textId} className="rounded-lg border border-line">
         <h4 id={textId} className="border-b border-line px-5 py-3 font-semibold text-navy">
           {ddjj.title}
         </h4>
@@ -242,7 +242,7 @@ function DdjjPanel({
           {ddjj.text}
         </p>
       </section>
-      <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-3 rounded-2xl bg-canvas px-5 py-4 text-sm font-semibold">
+      <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-3 rounded-lg bg-canvas px-5 py-4 text-sm font-semibold">
         <input
           id={checkboxId}
           type="checkbox"
@@ -277,7 +277,7 @@ function operationVerb(option: Option): string {
 
 export function OperationSummary({ option }: { option: Option }) {
   return (
-    <dl className="grid grid-cols-2 gap-4 rounded-2xl bg-canvas px-5 py-4 text-sm">
+    <dl className="grid grid-cols-2 gap-4 rounded-lg bg-canvas px-5 py-4 text-sm">
       <div>
         <dt className="text-muted">Operación</dt>
         <dd className="font-semibold">{operationVerb(option)}</dd>
@@ -304,7 +304,7 @@ export function CostBreakdown({ cost }: { cost: ExecutionCost }) {
   return (
     <section aria-label="Costo de la operación">
       <h4 className="mb-2 text-sm font-semibold text-navy">Cuánto te cuesta</h4>
-      <dl className="divide-y divide-line rounded-2xl border border-line text-sm">
+      <dl className="divide-y divide-line rounded-lg border border-line text-sm">
         <CostRow label="Monto" value={formatMoney(cost.amount)} />
         <CostRow label="Comisiones" value={formatMoney(cost.fees)} />
         {cost.taxes && <CostRow label="Impuestos" value={formatMoney(cost.taxes)} />}
@@ -331,7 +331,7 @@ export function RiskList({ risks }: { risks: string[] }) {
   return (
     <section aria-label="Riesgos">
       <h4 className="mb-2 text-sm font-semibold text-navy">Riesgos a tener en cuenta</h4>
-      <ul className="space-y-2 rounded-2xl bg-warn-soft px-5 py-4 text-sm">
+      <ul className="space-y-2 rounded-lg bg-warn-soft px-5 py-4 text-sm">
         {risks.map((risk) => (
           <li key={risk} className="flex gap-2">
             <span aria-hidden className="font-bold text-warn">
