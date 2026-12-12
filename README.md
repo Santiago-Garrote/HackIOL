@@ -172,6 +172,7 @@ Cada paso del cálculo se anota en la traza de la recomendación, que se consult
 - **Ejecución.** Las rutas `/execute/*` todavía responden con datos simulados: el flujo funciona de punta a punta, pero no opera contra IOL.
 - **Trazas.** Sin `AZURE_STORAGE_CONNECTION_STRING` quedan en memoria y se pierden al reiniciar el backend; con esa variable se guardan en Azure Blob Storage.
 - **Modo fixture.** Solo cubre los montos y plazos grabados.
+- **Crisis del Stress test.** El catálogo de `backend/src/stress/crises.ts` es la semilla. Si ningún caso se parece al titular y hay `ANTHROPIC_API_KEY`, Claude busca en internet el antecedente histórico más parecido y su ventana de fechas (`backend/src/stress/discover.ts`, con las fuentes en la traza). Los shocks siempre salen de `get_price_history` de IOL. Sin key, se usa solo el catálogo.
 
 ## Próximos pasos
 

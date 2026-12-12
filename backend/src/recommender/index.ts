@@ -6,6 +6,7 @@ import { now } from "../util.js";
 import { applyAdjustments } from "./adjustments.js";
 import { groupByProfile } from "./groups.js";
 import { applyTaxes } from "./taxes.js";
+import { loadTaxRules, type LoadedTaxRules } from "./tax-rules-source.js";
 import { buildBondArsOption } from "./options/bond-ars.js";
 import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
@@ -45,7 +46,12 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
  * Traza (#48): `trigger` (texto y perfil), `data` y `validation` por cada tool de IOL
  * (`tracedMcp`), `alternatives` (comparadas y descartadas con su motivo) y `decision`.
  */
-export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promise<RecommendResponse> {
+export interface RecommendDeps {
+  /** De dónde salen las reglas de impuestos (default: internet con fallback a la tabla fija). */
+  loadTaxRules?: () => Promise<LoadedTaxRules>;
+}
+
+export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: RecommendDeps = {}): Promise<RecommendResponse> {
   const parsed = parseIntent(req.text);
   if (!parsed.ok) throw new HttpError(422, parsed.question);
   const { intent } = parsed;
@@ -57,6 +63,8 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   addStep(traceId, "trigger", `"${req.text}" · perfil ${req.profile}`, { text: req.text, profile: req.profile, intent });
 
   const mcp = tracedMcp(rawMcp, traceId);
+  // Las reglas de impuestos se buscan en paralelo con IOL; si algo falla, queda la tabla fija.
+  const taxRulesP = (deps.loadTaxRules ?? (() => loadTaxRules()))().catch(() => null);
   const [mepRate, ...built] = await Promise.all([
     getMepRate(mcp).catch((err: unknown) => {
       addStep(traceId, "alternatives", "MEP descartada: IOL no dio el dólar MEP", { error: errorText(err) });
@@ -73,13 +81,35 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const options = applyTaxes(rankWithRiskContext(applyAdjustments(usable, { mep }), { profile: req.profile, mep }, req.riskContext, traceId), { mep });
+  const taxRules = await taxRulesP;
+  traceTaxRules(traceId, taxRules);
+  const options = applyTaxes(
+    rankWithRiskContext(applyAdjustments(usable, { mep }), { profile: req.profile, mep }, req.riskContext, traceId),
+    { mep },
+    taxRules?.rules,
+  );
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
   rememberOptions(options);
 
   return { intent, options, mep, asOf, traceId, groups: groupByProfile(options) };
+}
+
+function traceTaxRules(traceId: string, loaded: LoadedTaxRules | null): void {
+  if (loaded?.source === "internet") {
+    const urls = loaded.citations.map((c) => c.url);
+    addStep(
+      traceId,
+      "data",
+      `Reglas de impuestos buscadas en internet (${loaded.fromInternet.join(", ")})${urls.length ? `: ${urls.join(", ")}` : ""}`,
+      { taxRules: { source: "internet", asOf: loaded.asOf, fromInternet: loaded.fromInternet, citations: loaded.citations } },
+    );
+  } else {
+    addStep(traceId, "data", "Reglas de impuestos: regla fija (Ganancias para persona humana residente)", {
+      taxRules: { source: "fija", asOf: loaded?.asOf ?? now() },
+    });
+  }
 }
 
 function traceAlternatives(traceId: string, built: Array<Option | null>, ranked: Option[], mep: number): void {

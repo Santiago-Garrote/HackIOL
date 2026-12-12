@@ -3,11 +3,14 @@ import { PROFILES, type Profile } from "../contracts.js";
 import type { McpClient } from "../mcp/types.js";
 import { HttpError } from "../http-error.js";
 import type { TraceLogger } from "../traces/types.js";
+import type { discoverCrisis } from "../stress/discover.js";
 
 /** Lo que recibe cada módulo de rutas. Los tests pasan un `FixtureMcpClient`. */
 export interface RouteDeps {
   mcp: McpClient;
   traces: TraceLogger;
+  /** Búsqueda en internet de antecedentes del Stress test; los tests pasan una falsa. */
+  discover?: typeof discoverCrisis;
 }
 
 /** Lee el body JSON; si no es un objeto, 400. */

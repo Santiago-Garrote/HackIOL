@@ -4,6 +4,8 @@ import { HttpError } from "../http-error.js";
 import { getRememberedOption } from "../recommender/store.js";
 import { applyShocks, optionTargets, portfolioTargets } from "../stress/apply.js";
 import { classifyHeadline } from "../stress/classify.js";
+import { discoverCrisis } from "../stress/discover.js";
+import type { WebCitation } from "../ai/web-search.js";
 import type { ToolCall } from "../stress/shocks.js";
 import { addStep, startTrace } from "../traces/store.js";
 import { readJson, requireProfile, requireString, type RouteDeps } from "./deps.js";
@@ -42,9 +44,22 @@ export function stressRoutes(deps: RouteDeps) {
     });
 
     const cls = await classifyHeadline(req.headline, { apiKey: process.env.ANTHROPIC_API_KEY });
-    const { crisis } = cls;
+    let crisis = cls.crisis;
+    let reason = cls.reason;
+    let method: string = cls.method;
+    let sources: WebCitation[] = [];
+    // Si el catálogo fijo no tiene nada parecido, buscamos el antecedente en internet.
     if (!crisis) {
-      addStep(trace.id, "reasoning", "Sin precedente: ninguna crisis del catálogo se parece a este titular", {
+      const found = await (deps.discover ?? discoverCrisis)(req.headline, { apiKey: process.env.ANTHROPIC_API_KEY });
+      if (found) {
+        crisis = found.crisis;
+        sources = found.sources;
+        method = "internet";
+        reason = `${found.reason} (antecedente buscado en internet)`;
+      }
+    }
+    if (!crisis) {
+      addStep(trace.id, "reasoning", "Sin precedente: ninguna crisis del catálogo ni de una búsqueda en internet se parece a este titular", {
         method: cls.method,
         reason: cls.reason,
       });
@@ -62,9 +77,11 @@ export function stressRoutes(deps: RouteDeps) {
 
     addStep(trace.id, "reasoning", `Crisis más parecida: ${crisis.name} (${crisis.date})`, {
       crisisId: crisis.id,
-      method: cls.method,
-      reason: cls.reason,
+      method,
+      reason,
       summary: crisis.summary,
+      window: crisis.window,
+      ...(sources.length ? { sources } : {}),
     });
 
     const calls: ToolCall[] = [];
@@ -99,7 +116,7 @@ export function stressRoutes(deps: RouteDeps) {
 
     const res: StressResponse = {
       headline: req.headline,
-      analog: { id: crisis.id, name: crisis.name, date: crisis.date, reason: cls.reason },
+      analog: { id: crisis.id, name: crisis.name, date: crisis.date, reason },
       noPrecedent: false,
       impacts: result.impacts,
       total: result.total,

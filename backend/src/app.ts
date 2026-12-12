@@ -4,6 +4,7 @@ import { loadConfig, type Config } from "./config.js";
 import { getMcpClient } from "./mcp/index.js";
 import type { McpClient } from "./mcp/types.js";
 import { HttpError } from "./http-error.js";
+import type { RouteDeps } from "./routes/deps.js";
 import { balanceRoutes } from "./routes/balance.js";
 import { executeRoutes } from "./routes/execute.js";
 import { marketViewRoutes } from "./routes/market-view.js";
@@ -19,6 +20,7 @@ export interface AppOptions {
   config?: Config;
   mcp?: McpClient;
   traces?: TraceLogger;
+  discover?: RouteDeps["discover"];
 }
 
 /** Arma la app sin abrir un puerto: `index.ts` la sirve y los tests usan `app.request()`. */
@@ -26,8 +28,9 @@ export function createApp({
   config = loadConfig(),
   mcp = getMcpClient(config.mcpMode),
   traces = createTraceLogger(config.traceStore),
+  discover,
 }: AppOptions = {}) {
-  const deps = { mcp, traces };
+  const deps: RouteDeps = { mcp, traces, ...(discover ? { discover } : {}) };
   persistTraces(traces instanceof BlobTraceLogger ? (t) => traces.save(t) : undefined);
   const app = new Hono();
 
