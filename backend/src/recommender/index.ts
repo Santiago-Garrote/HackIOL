@@ -11,6 +11,7 @@ import { buildBondArsOption } from "./options/bond-ars.js";
 import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
 import { buildCclOption } from "./options/ccl.js";
+import { FIXED_FEE_RATE, feePercent, loadFeeRate, type FeeRate } from "./options/fee-rate.js";
 import { buildFciOption } from "./options/fci.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
@@ -20,14 +21,14 @@ import { rankWithRiskContext } from "./risk-context.js";
 import { rememberOptions } from "./store.js";
 import { tracedMcp } from "./traced-mcp.js";
 
-type Builder = (intent: Intent, mcp: McpClient, traceId: string) => Promise<Option | null>;
+type Builder = (intent: Intent, mcp: McpClient, traceId: string, fee: FeeRate) => Promise<Option | null>;
 
 /** `discardPrefix`: cómo empiezan los pasos `alternatives` con los que cada builder explica un descarte. */
 const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> = [
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
-  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: buildFciOption },
+  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: (intent, mcp, traceId) => buildFciOption(intent, mcp, traceId) },
   { name: "bono en pesos", discardPrefix: "Bono en pesos descartado: ", build: buildBondArsOption },
   { name: "bono en dólares", discardPrefix: "Bono en dólares descartado: ", build: buildBondUsdOption },
   { name: "dólar CCL", discardPrefix: "CCL descartada: ", build: buildCclOption },
@@ -49,6 +50,8 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 export interface RecommendDeps {
   /** De dónde salen las reglas de impuestos (default: internet con fallback a la tabla fija). */
   loadTaxRules?: () => Promise<LoadedTaxRules>;
+  /** Comisión por punta (default: la que IOL cobró en las últimas órdenes de la cuenta, o 0,5% fijo). */
+  loadFeeRate?: (mcp: McpClient) => Promise<FeeRate>;
 }
 
 export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: RecommendDeps = {}): Promise<RecommendResponse> {
@@ -62,7 +65,10 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
   const asOf = now();
   addStep(traceId, "trigger", `"${req.text}" · perfil ${req.profile}`, { text: req.text, profile: req.profile, intent });
 
-  const mcp = tracedMcp(rawMcp, traceId);
+  // La comisión sale de las órdenes ya ejecutadas de la cuenta (cache 1 h); sin muestra, 0,5% fijo.
+  const fee = await (deps.loadFeeRate ?? loadFeeRate)(tracedMcp(rawMcp, traceId)).catch(() => FIXED_FEE_RATE);
+  traceFeeRate(traceId, fee);
+  const mcp = tracedMcp(rawMcp, traceId, fee);
   // Las reglas de impuestos se buscan en paralelo con IOL; si algo falla, queda la tabla fija.
   const taxRulesP = (deps.loadTaxRules ?? (() => loadTaxRules()))().catch(() => null);
   const [mepRate, ...built] = await Promise.all([
@@ -71,7 +77,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
       return null;
     }),
     ...BUILDERS.map(({ name, build }) =>
-      build(intent, mcp, traceId).catch((err: unknown) => {
+      build(intent, mcp, traceId, fee).catch((err: unknown) => {
         addStep(traceId, "alternatives", `Opción ${name} descartada: falló al consultar IOL`, { error: errorText(err) });
         return null;
       }),
@@ -94,6 +100,14 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient, deps: 
   rememberOptions(options);
 
   return { intent, options, mep, asOf, traceId, groups: groupByProfile(options) };
+}
+
+function traceFeeRate(traceId: string, fee: FeeRate): void {
+  const summary =
+    fee.source === "iol"
+      ? `Comisión por punta: ${feePercent(fee)}, calculada con ${fee.sample} ${fee.sample === 1 ? "orden real" : "órdenes reales"} de la cuenta (get_order_status)`
+      : `Comisión por punta: ${feePercent(fee)}, estimación fija (no hay órdenes ejecutadas de la cuenta para calcularla)`;
+  addStep(traceId, "data", summary, { feeRate: fee });
 }
 
 function traceTaxRules(traceId: string, loaded: LoadedTaxRules | null): void {
