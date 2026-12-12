@@ -136,6 +136,8 @@ export interface PositionImpact {
   impact: Money;
   /** true si se usó un activo equivalente porque este no existía en la crisis. */
   proxy?: boolean;
+  /** true si no se pudo medir: ni IOL ni internet dieron su clase o precios en la crisis. Shock e impacto van en 0. */
+  noData?: boolean;
 }
 
 export interface StressRequest {
@@ -148,8 +150,10 @@ export interface StressRequest {
 export interface StressResponse {
   headline: string;
   analog: CrisisAnalog | null;
-  /** true si ninguna crisis del catálogo encaja: los números son genéricos. */
+  /** true si no hay un antecedente histórico: sin IA configurada o la búsqueda no encontró nada. No hay impactos. */
   noPrecedent: boolean;
+  /** Por qué no hay antecedente (p. ej. "no hay IA configurada: definí ANTHROPIC_API_KEY"). Solo con `noPrecedent`. */
+  noPrecedentReason?: string;
   impacts: PositionImpact[];
   total: { pct: number; amount: Money };
   /** Valor de la cartera (o de las opciones estresadas) hoy, en pesos. */

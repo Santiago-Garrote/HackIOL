@@ -55,6 +55,11 @@ function ImpactRow({ item, maxShock }: { item: PositionImpact; maxShock: number 
               <Badge tone="info">equivalente</Badge>
             </span>
           )}
+          {item.noData && (
+            <span title="Ni IOL ni la búsqueda en internet dieron su clase o sus precios en esa crisis: no lo estimamos">
+              <Badge tone="warn">sin datos</Badge>
+            </span>
+          )}
         </p>
         <p className="text-sm text-muted">{item.assetClass}</p>
       </div>

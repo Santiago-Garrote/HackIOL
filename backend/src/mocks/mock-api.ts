@@ -64,6 +64,7 @@ export function mockStress(req: StressRequest): StressResponse {
       headline: req.headline,
       analog: null,
       noPrecedent: true,
+      noPrecedentReason: "No se encontró un antecedente histórico parecido a este titular (datos de ejemplo)",
       impacts: [],
       total: { pct: 0, amount: { currency: "ARS", amount: 0 } },
       traceId: trace.id,

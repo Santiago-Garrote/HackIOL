@@ -18,7 +18,7 @@ export function StressResults({ result }: { result: StressResponse }) {
   return (
     <div className="flex flex-col gap-6">
       {result.noPrecedent || !result.analog ? (
-        <NoPrecedent headline={result.headline} />
+        <NoPrecedent headline={result.headline} reason={result.noPrecedentReason} />
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -108,14 +108,16 @@ function TotalImpact({ total, analogName }: { total: StressResponse["total"]; an
   );
 }
 
-function NoPrecedent({ headline }: { headline: string }) {
+function NoPrecedent({ headline, reason }: { headline: string; reason?: string }) {
   return (
     <Card className="flex flex-col gap-3 border-warn-soft bg-warn-soft/40">
       <p className="text-sm text-muted">
         Tu titular: <span className="font-medium text-ink">“{headline}”</span>
       </p>
       <h2 className="text-xl font-bold text-navy">Sin antecedentes parecidos</h2>
-      <p className="text-ink">No encontramos una crisis parecida en nuestro catálogo, así que no inventamos números.</p>
+      <p className="text-ink">
+        {(reason ?? "No encontramos una crisis parecida buscando en internet").replace(/\.$/, "")}. Sin un antecedente real no inventamos números.
+      </p>
       <p className="text-sm text-muted">
         Probá con algo que ya haya pasado en Argentina: elecciones, una corrida cambiaria, cambios en el cepo o un salto del
         dólar.

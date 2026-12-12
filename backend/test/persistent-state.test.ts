@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { RecommendResponse, StandingRule, StressResponse, Trace } from "../src/contracts.js";
@@ -25,6 +25,13 @@ function fakeContainer(): BlobContainer & { blobs: Map<string, string> } {
     },
   };
 }
+
+// Sin IA: /stress responde noPrecedent sin red.
+beforeEach(() => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  vi.stubEnv("CLAUDE_CLI", "");
+});
+afterEach(() => vi.unstubAllEnvs());
 
 const json = (body: unknown) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
