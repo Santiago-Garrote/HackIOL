@@ -77,6 +77,19 @@ They return estimated cost, fees, taxes, settlement details or cut-off times, pl
 
 Tool descriptions mention `validate_multiple_orders` and `get_trigger_availability`, but this connection doesn't expose either one.
 
+## Check: GGAL options chain (M0-B12, 2026-12-12)
+
+`get_options_chain(symbol="GGAL")` works in the simulator and returns full data with greeks (checked live, read-only).
+
+- Response: `{underlying, underlying_id, spot_price (4965.59), risk_free_rate (0.271), options[]}`. The unfiltered response is ~51k characters (156 options), so pass `expiration` (YYYY-MM-DD) to keep it small.
+- 156 options over 2 expiries (2026-12-18 and 2027-02-19), strikes 2400 to 11100: 78 calls and 78 puts.
+- Option fields: `symbol` (e.g. `GFGC5000DI`), `option_id`, `option_type` (`C` = call, `V` = put, not `P`), `strike_price`, `expiration` (datetime), `bid_price`, `ask_price`, `implied_volatility`, `theoretical_price`, `delta`, `gamma`, `theta`, `vega`, `rho`, `volume`, `variation`, `is_stale`.
+- All 156 options had non-null delta and IV (greeks present), none stale, 139 with bid > 0. `volume` was 0 everywhere.
+- Example ATM: `GFGC5000DI` call delta 0.51, bid/ask 225.3/229.8; `GFGV5000DI` put delta -0.53, bid/ask 103.0/105.1.
+- Deep ITM calls show very high IV (e.g. 2.5 at strike 2400), so filter to strikes near spot for sane IV.
+
+Implication: options insurance (protective puts) and M4-S1 are viable on simulator data. Price puts off `bid_price`/`ask_price` and use `delta`/`vega` from the chain, no need to compute greeks ourselves.
+
 ## FCI unit-price history (checked live, M0-B10)
 
 `get_fci_funds` returns no yields (only `description`, `fciType`, `asset`, `market`, `currency`, `operable`). Unit-price history is available through `get_price_history` with `symbol=<asset>`, `market=BCBA`:
