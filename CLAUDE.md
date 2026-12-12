@@ -58,7 +58,7 @@ main
 - **Where to branch from:** a story branches from its epic, an epic from its milestone, a milestone from `main`.
 - **PRs:** every PR targets the branch it came from, never `main` directly. Only `milestone/*` branches merge into `main`.
 - **Merging:** Claude may merge PRs (`gh pr merge`) that target `epic/*` or `milestone/*` branches without asking. A PR into `main` is a release: ask first.
-- **Done means moved:** when a story PR merges into its epic branch, its issue must be closed and its board Status set to Done (`.github/workflows/issue-done.yml` does it; needs the `PROJECT_TOKEN` secret). After merging, Claude checks with `gh issue view <n> --json state,projectItems` that the issue is closed and Done before telling the user the story is finished. If it is not, do it by hand and say so.
+- **Done means moved:** when a story PR merges into its epic branch, its issue must be closed and its board Status set to Done. `.github/workflows/issue-done.yml` closes the issue and the project's built-in "Item closed → Done" workflow moves the board (enable it once in the project UI). After merging, Claude checks with `gh issue view <n> --json state,projectItems` that the issue is closed and Done before telling the user the story is finished. If it is not, do it by hand and say so.
 - **Blocked stories:** if a story is marked blocked, don't start it until its blocker is merged into the epic or milestone branch it needs.
 - **Releases:** merging a milestone into `main` triggers CI to build the Podman images and push them to GHCR, tagged with the milestone (`m0`, `m1`…).
 - **Containers:** Podman only, never Docker. Images are built from `Containerfile`s; run them locally with `podman-compose`.

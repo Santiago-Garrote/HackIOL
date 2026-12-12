@@ -1,41 +1,28 @@
-name: Move issues to Done
+name: Close issues linked from epic/milestone PRs
 
 # GitHub only auto-closes "Closes #N" issues when a PR merges into the default
-# branch. Our story PRs merge into epic/* and milestone/* branches, so do it here.
+# branch. Our story PRs merge into epic/* and milestone/* branches, so close
+# them here. The project's built-in "Item closed -> Done" workflow moves the board.
 on:
   pull_request:
     types: [closed]
     branches: ['epic/**', 'milestone/**']
 
 jobs:
-  done:
+  close:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     env:
-      # PAT with `repo` and `project` scopes (GITHUB_TOKEN can't edit user projects).
-      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       PR_BODY: ${{ github.event.pull_request.body }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       BASE: ${{ github.event.pull_request.base.ref }}
       REPO: ${{ github.repository }}
-      PROJECT_OWNER: Santiago-Garrote
-      PROJECT_NUMBER: '4'
     steps:
-      - name: Close linked issues and set Status = Done
-        run: |
-          set -euo pipefail
+      - run: |
           issues=$(printf '%s' "$PR_BODY" | grep -ioE '(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+' | grep -oE '[0-9]+' | sort -u || true)
-          [ -z "$issues" ] && { echo "No linked issues"; exit 0; }
-
-          project_id=$(gh project view "$PROJECT_NUMBER" --owner "$PROJECT_OWNER" --format json --jq .id)
-          fields=$(gh project field-list "$PROJECT_NUMBER" --owner "$PROJECT_OWNER" --format json)
-          field_id=$(jq -r '.fields[]|select(.name=="Status").id' <<<"$fields")
-          done_id=$(jq -r '.fields[]|select(.name=="Status").options[]|select(.name=="Done").id' <<<"$fields")
-          items=$(gh project item-list "$PROJECT_NUMBER" --owner "$PROJECT_OWNER" --format json --limit 500)
-
           for n in $issues; do
-            item=$(jq -r --argjson n "$n" '.items[]|select(.content.number==$n)|.id' <<<"$items")
-            [ -n "$item" ] && gh project item-edit --id "$item" --project-id "$project_id" --field-id "$field_id" --single-select-option-id "$done_id"
-            gh issue close "$n" --repo "$REPO" --comment "Merged into \`$BASE\` via #$PR_NUMBER." || true
-            echo "#$n -> Done"
+            gh issue close "$n" --repo "$REPO" --comment "Merged into \`$BASE\` via #$PR_NUMBER."
           done
