@@ -48,7 +48,7 @@
           "amount": 500000,
           "termDays": 60
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-fci",
@@ -88,7 +88,7 @@
           "amount": 500000,
           "settlementTerm": "t0"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-lecap-s16f7",
@@ -129,7 +129,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-bono-usd-al30d",
@@ -172,7 +172,7 @@
           "amount": 301.28,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-bono-ars-x29e7",
@@ -213,7 +213,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-mep",
@@ -254,7 +254,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       },
       {
         "id": "opt-ccl",
@@ -295,12 +295,12 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-2a5aebde"
+        "traceId": "trace-3ec5d467"
       }
     ],
     "mep": 1654.93,
-    "asOf": "2026-12-12T19:05:51.615Z",
-    "traceId": "trace-2a5aebde",
+    "asOf": "2026-12-12T18:59:12.105Z",
+    "traceId": "trace-3ec5d467",
     "groups": {
       "conservador": [
         "opt-caucion",

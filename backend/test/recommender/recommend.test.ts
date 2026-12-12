@@ -123,7 +123,8 @@ describe("traza de la recomendación (#48)", () => {
     const res = await recommend({ text: "Tengo $100.000 para 7 días", profile: "moderado" }, new GuardedClient(unitFixtures(), ["get_yield_curve"]));
     const alt = [...getTrace(res.traceId)!.steps].reverse().find((s) => s.step === "alternatives")!;
     expect((alt.detail as { discarded: Array<{ option: string; reason: string }> }).discarded).toContainEqual(
-      { option: "LECAP", reason: "no se pudo armar la opción" });
+      { option: "LECAP", reason: "no se pudo armar la opción" },
+    );
   });
 
   it("el MCP envuelto rechaza tools que no son de lectura", async () => {
