@@ -18,6 +18,7 @@
     "record-fixture": "tsx scripts/record-fixture.ts"
   },
   "dependencies": {
+    "@azure/storage-blob": "^12.34.0",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "hono": "^5.0.2"

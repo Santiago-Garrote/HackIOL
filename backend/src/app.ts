@@ -9,15 +9,23 @@ import { executeRoutes } from "./routes/execute.js";
 import { recommendRoutes } from "./routes/recommend.js";
 import { stressRoutes } from "./routes/stress.js";
 import { tracesRoutes } from "./routes/traces.js";
+import { BlobTraceLogger, createTraceLogger, type TraceLogger } from "./traces/index.js";
+import { persistTraces } from "./traces/store.js";
 
 export interface AppOptions {
   config?: Config;
   mcp?: McpClient;
+  traces?: TraceLogger;
 }
 
 /** Arma la app sin abrir un puerto: `index.ts` la sirve y los tests usan `app.request()`. */
-export function createApp({ config = loadConfig(), mcp = getMcpClient(config.mcpMode) }: AppOptions = {}) {
-  const deps = { mcp };
+export function createApp({
+  config = loadConfig(),
+  mcp = getMcpClient(config.mcpMode),
+  traces = createTraceLogger(config.traceStore),
+}: AppOptions = {}) {
+  const deps = { mcp, traces };
+  persistTraces(traces instanceof BlobTraceLogger ? (t) => traces.save(t) : undefined);
   const app = new Hono();
 
   app.use("*", cors({ origin: config.corsOrigin }));
