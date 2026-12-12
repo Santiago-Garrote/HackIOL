@@ -1,0 +1,98 @@
+{
+  "trade": {
+    "lot_price": {
+      "currency": "USD",
+      "value": 51.39
+    },
+    "opening_lot_price": {
+      "currency": "USD",
+      "value": 51.27
+    },
+    "previous_close_lot_price": {
+      "currency": "USD",
+      "value": 50.8
+    },
+    "maximum": {
+      "currency": "USD",
+      "value": 51.45
+    },
+    "minimum": {
+      "currency": "USD",
+      "value": 51.17
+    },
+    "variation": 1.1614,
+    "total_nominal_volume": 961548,
+    "cash_volume": {
+      "currency": "USD",
+      "value": 493460.39
+    },
+    "timestamp": "2026-12-12T15:17:19.363000-03:00",
+    "units_per_lot": 100
+  },
+  "bids": [
+    {
+      "side": "BID",
+      "price": 51.29,
+      "size": 6800,
+      "position": 1
+    },
+    {
+      "side": "BID",
+      "price": 51.24,
+      "size": 5700,
+      "position": 2
+    },
+    {
+      "side": "BID",
+      "price": 51.19,
+      "size": 19400,
+      "position": 3
+    },
+    {
+      "side": "BID",
+      "price": 51.13,
+      "size": 16800,
+      "position": 4
+    },
+    {
+      "side": "BID",
+      "price": 51.08,
+      "size": 13300,
+      "position": 5
+    }
+  ],
+  "asks": [
+    {
+      "side": "OFFER",
+      "price": 51.39,
+      "size": 3600,
+      "position": 1
+    },
+    {
+      "side": "OFFER",
+      "price": 51.44,
+      "size": 9800,
+      "position": 2
+    },
+    {
+      "side": "OFFER",
+      "price": 51.49,
+      "size": 18300,
+      "position": 3
+    },
+    {
+      "side": "OFFER",
+      "price": 51.55,
+      "size": 10300,
+      "position": 4
+    },
+    {
+      "side": "OFFER",
+      "price": 51.6,
+      "size": 32100,
+      "position": 5
+    }
+  ],
+  "units_per_lot": 100,
+  "unit_price": 0.5139
+}

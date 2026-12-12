@@ -1,11 +1,119 @@
-import type { RecommendRequest, RecommendResponse } from "../contracts.js";
+import type { Option, RecommendRequest, RecommendResponse } from "../contracts.js";
+import { HttpError } from "../http-error.js";
 import type { McpClient } from "../mcp/types.js";
-import { mockRecommend } from "../mocks/mock-api.js";
+import { addStep, getTrace, startTrace } from "../traces/store.js";
+import { now } from "../util.js";
+import { buildCaucionOption } from "./options/caucion.js";
+import { buildLecapOption } from "./options/lecap.js";
+import { buildMepOption, getMepRate } from "./options/mep.js";
+import { parseIntent, type Intent } from "./parse.js";
+import { comparableNetArs } from "./ranker.js";
+import { rankWithRiskContext } from "./risk-context.js";
+import { tracedMcp } from "./traced-mcp.js";
+
+type Builder = (intent: Intent, mcp: McpClient, traceId: string) => Promise<Option | null>;
+
+/** `discardPrefix`: cómo empiezan los pasos `alternatives` con los que cada builder explica un descarte. */
+const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> = [
+  { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
+  { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
+  { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+];
+
+const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
 
 /**
  * Punto de entrada del Recomendador: lo llama `POST /recommend`.
- * Hoy devuelve el mock; #42–#46 lo reemplazan por parse → options/* → ranker (ver README.md).
+ * Texto → `parseIntent` → las opciones en paralelo → `rankOptions` → `RecommendResponse`.
+ *
+ * - Si el texto no alcanza, responde 422 con la repregunta en `error` (el frontend la muestra).
+ * - Una opción que falla o no aplica no rompe la respuesta; si no queda ninguna, `options: []`.
+ * - Si IOL no da el dólar MEP, se descarta la opción MEP y `mep` vale 0.
+ *
+ * Traza (#48): `trigger` (texto y perfil), `data` y `validation` por cada tool de IOL
+ * (`tracedMcp`), `alternatives` (comparadas y descartadas con su motivo) y `decision`.
  */
-export async function recommend(req: RecommendRequest, _mcp: McpClient): Promise<RecommendResponse> {
-  return mockRecommend(req);
+export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promise<RecommendResponse> {
+  const parsed = parseIntent(req.text);
+  if (!parsed.ok) throw new HttpError(422, parsed.question);
+  const { intent } = parsed;
+
+  // Si el pedido viene de otra traza (por ejemplo, un stress test), la nueva la enlaza (#87).
+  const trace = startTrace("recommend", req.fromTraceId ? [req.fromTraceId] : []);
+  const traceId = trace.id;
+  const asOf = now();
+  addStep(traceId, "trigger", `"${req.text}" · perfil ${req.profile}`, { text: req.text, profile: req.profile, intent });
+
+  const mcp = tracedMcp(rawMcp, traceId);
+  const [mepRate, ...built] = await Promise.all([
+    getMepRate(mcp).catch((err: unknown) => {
+      addStep(traceId, "alternatives", "MEP descartada: IOL no dio el dólar MEP", { error: errorText(err) });
+      return null;
+    }),
+    ...BUILDERS.map(({ name, build }) =>
+      build(intent, mcp, traceId).catch((err: unknown) => {
+        addStep(traceId, "alternatives", `Opción ${name} descartada: falló al consultar IOL`, { error: errorText(err) });
+        return null;
+      }),
+    ),
+  ]);
+
+  // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
+  const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
+  const mep = mepRate ?? 0;
+  const options = rankWithRiskContext(usable, { profile: req.profile, mep }, req.riskContext, traceId);
+
+  traceAlternatives(traceId, built, options, mep);
+  traceDecision(traceId, options, req, mep);
+
+  return { intent, options, mep, asOf, traceId };
+}
+
+function traceAlternatives(traceId: string, built: Array<Option | null>, ranked: Option[], mep: number): void {
+  const steps = getTrace(traceId)?.steps ?? [];
+  const discarded = BUILDERS.flatMap(({ name, discardPrefix }, i) => {
+    const option = built[i];
+    if (option && ranked.some((o) => o.id === option.id)) return [];
+    if (option) return [{ option: name, reason: "no se puede comparar en pesos sin el dólar MEP" }];
+    const step = [...steps].reverse().find((s) => s.step === "alternatives" && s.summary.startsWith(discardPrefix));
+    const failed = [...steps].reverse().find((s) => s.step === "alternatives" && s.summary.startsWith(`Opción ${name} descartada`));
+    const reason = step?.summary.slice(discardPrefix.length) ?? (failed ? "falló al consultar IOL" : "no aplica a este pedido");
+    return [{ option: name, reason }];
+  });
+  const compared = ranked.map((o, rank) => ({
+    rank: rank + 1,
+    id: o.id,
+    instrument: o.instrument,
+    finalAmount: o.finalAmount,
+    fees: o.fees,
+    riskLevel: o.riskLevel,
+    netArs: Math.round(comparableNetArs(o, mep) * 100) / 100,
+  }));
+  const summary =
+    `${compared.length} ${compared.length === 1 ? "opción comparada" : "opciones comparadas"}` +
+    (discarded.length ? `; descartadas: ${discarded.map((d) => `${d.option} (${d.reason})`).join(", ")}` : "");
+  addStep(traceId, "alternatives", summary, { compared, discarded, mep });
+}
+
+function traceDecision(traceId: string, ranked: Option[], req: RecommendRequest, mep: number): void {
+  const [top, second] = ranked;
+  if (!top) {
+    addStep(traceId, "decision", "Sin recomendación: ninguna opción aplica a este monto y plazo", { profile: req.profile });
+    return;
+  }
+  const topNet = comparableNetArs(top, mep);
+  const why = second
+    ? `es la que más te deja en pesos: ${pesos(topNet)} neto, ${pesos(topNet - comparableNetArs(second, mep))} más que ${second.title}`
+    : `es la única opción que se pudo comparar (${pesos(topNet)} neto en pesos)`;
+  addStep(traceId, "decision", `Primera: ${top.title}, porque ${why}`, {
+    optionId: top.id,
+    profile: req.profile,
+    netArs: Math.round(topNet * 100) / 100,
+    rule: "Mayor resultado neto en pesos (las opciones en dólares al MEP de hoy); a igual resultado, la de menor riesgo para el perfil.",
+    ranking: ranked.map((o) => o.id),
+  });
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

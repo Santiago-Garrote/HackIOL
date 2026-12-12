@@ -27,17 +27,26 @@ terraform apply -input=false -auto-approve \
 registry=$(terraform output -raw registry)
 backend_url=$(terraform output -raw backend_url)
 
-tag=$(git -C "$root" rev-parse --short HEAD)
+# IMAGE_TAG picks the tag in the registry (default: short commit SHA).
+# SKIP_BUILD=1 redeploys images already pushed with that tag (rollback), no build.
+tag="${IMAGE_TAG:-$(git -C "$root" rev-parse --short HEAD)}"
 # PODMAN overrides the binary, e.g. PODMAN=/run/current-system/sw/bin/podman if the dev-shell one lacks rootless config.
 PODMAN="${PODMAN:-podman}"
-# Podman login with an ACR token (no Docker needed).
-az acr login -n "${registry%%.*}" --expose-token --output tsv --query accessToken |
-  $PODMAN login "$registry" -u 00000000-0000-0000-0000-000000000000 --password-stdin
-$PODMAN build -t "$registry/hackiol-backend:$tag" -f "$root/backend/Containerfile" "$root/backend"
-$PODMAN build -t "$registry/hackiol-frontend:$tag" -f "$root/frontend/Containerfile" \
-  --build-arg NEXT_PUBLIC_API_MODE=live --build-arg NEXT_PUBLIC_API_URL="$backend_url" "$root/frontend"
-$PODMAN push "$registry/hackiol-backend:$tag"
-$PODMAN push "$registry/hackiol-frontend:$tag"
+if [ "${SKIP_BUILD:-0}" = 1 ]; then
+  for name in hackiol-backend hackiol-frontend; do
+    az acr repository show -n "${registry%%.*}" --image "$name:$tag" -o none ||
+      { echo "No $name:$tag in $registry; run without SKIP_BUILD to build it." >&2; exit 1; }
+  done
+else
+  # Podman login with an ACR token (no Docker needed).
+  az acr login -n "${registry%%.*}" --expose-token --output tsv --query accessToken |
+    $PODMAN login "$registry" -u 00000000-0000-0000-0000-000000000000 --password-stdin
+  $PODMAN build -t "$registry/hackiol-backend:$tag" -f "$root/backend/Containerfile" "$root/backend"
+  $PODMAN build -t "$registry/hackiol-frontend:$tag" -f "$root/frontend/Containerfile" \
+    --build-arg NEXT_PUBLIC_API_MODE=live --build-arg NEXT_PUBLIC_API_URL="$backend_url" "$root/frontend"
+  $PODMAN push "$registry/hackiol-backend:$tag"
+  $PODMAN push "$registry/hackiol-frontend:$tag"
+fi
 
 TF_VAR_image_tag="$tag" terraform apply -input=false -auto-approve
 echo "Deployed: $(terraform output -raw frontend_url)"

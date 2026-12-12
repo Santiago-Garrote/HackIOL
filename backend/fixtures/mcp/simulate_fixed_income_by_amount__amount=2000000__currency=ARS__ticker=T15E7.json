@@ -1,0 +1,46 @@
+{
+  "ticker": "T15E7",
+  "instrument_type": "BOND",
+  "payment_currency": "ARS",
+  "applied_exchange_rate": 1,
+  "price_source": "MARKET",
+  "settlement_date": "2026-12-14T00:00:00-03:00",
+  "maturity_date": "2027-01-15T00:00:00",
+  "calculation_date": "2026-12-12T15:17:24.210948-03:00",
+  "amount_invested": 1999998.8964000002,
+  "amount_invested_ars": 1999998.8964000002,
+  "clean_price_per100": 158.22,
+  "dirty_price_per100": 158.22,
+  "nominals": 1264062,
+  "tir": 0.22878080376681442,
+  "tem": 0.017077534887735668,
+  "annual_nominal_rate": 0.20780117837247936,
+  "macaulay_duration": 0.08767123287671233,
+  "modified_duration": 0.07134814655954674,
+  "duration": 0,
+  "parity": 1.0029111126054986,
+  "current_yield": 0,
+  "accrued_interest": 57.76074071904,
+  "technical_value": 157.76074071904,
+  "residual_value": 100,
+  "total_to_collect": 2036451.580427251,
+  "total_interest": 772389.580427251,
+  "total_amortization": 1264062,
+  "gain": 36452.684027250856,
+  "gain_pct": 0.0182263520709265,
+  "next_payment": {
+    "date": "2027-01-15T00:00:00",
+    "amount": 2036451.580427251
+  },
+  "cash_flows": [
+    {
+      "period_number": 1,
+      "date": "2027-01-15T00:00:00",
+      "opening_balance": 1264062,
+      "interest": 772389.580427251,
+      "amortization": 1264062,
+      "cash_flow": 2036451.580427251,
+      "residual_balance": 0
+    }
+  ]
+}
