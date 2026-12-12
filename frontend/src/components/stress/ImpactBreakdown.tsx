@@ -28,7 +28,7 @@ export function ImpactBreakdown({ impacts }: { impacts: PositionImpact[] }) {
       </ul>
 
       {hasProxy && (
-        <p className="flex flex-wrap items-center gap-2 rounded-xl bg-canvas px-4 py-3 text-sm text-muted">
+        <p className="flex flex-wrap items-center gap-2 rounded-lg bg-canvas px-4 py-3 text-sm text-muted">
           <Badge tone="info">equivalente</Badge>
           Este activo no existía en esa crisis: usamos uno parecido de la misma clase.
         </p>

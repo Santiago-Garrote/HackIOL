@@ -39,7 +39,7 @@ export function RecommendationResults({ result, profile }: { result: RecommendRe
       </div>
 
       {options.length === 0 ? (
-        <p className="rounded-xl bg-warn-soft px-4 py-3 text-warn">
+        <p className="rounded-lg bg-warn-soft px-4 py-3 text-warn">
           No encontramos opciones para ese pedido. Probá con otro monto o plazo.
         </p>
       ) : (

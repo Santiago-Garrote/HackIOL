@@ -1,0 +1,43 @@
+# Local run with Podman: `podman-compose up --build`
+# Frontend http://localhost:3000, backend http://localhost:8000/health
+# Secrets come from the root .env (`nix run .#secrets`); nothing is baked into images.
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "8000"
+      MCP_MODE: ${MCP_MODE:-fixture}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      MOCK_ACCESS_MODE: ${MOCK_ACCESS_MODE:-}
+    # MCP_MODE=live: run `npm run login` on the host once; the token in
+    # backend/.data/ is shared with the container (keep-id keeps file ownership).
+    userns_mode: keep-id
+    volumes:
+      - ./backend/.data:/app/.data:z
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+      args:
+        NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
+        # Called from the browser, so it is the host-published backend port.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    # No env_file: the frontend needs no secrets, and NEXT_PUBLIC_* are build args.
+    # Inside the compose network the backend is http://backend:8000.
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
