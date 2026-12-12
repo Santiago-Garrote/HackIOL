@@ -87,7 +87,7 @@ Cada paso del cálculo se anota en la traza de la recomendación, que se consult
 
 ## Limitaciones conocidas
 
-- **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, y `validate_order` pide la declaración jurada (DDJJ) antes de dar costos. Por eso las comisiones de MEP son una estimación de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador; las de caución y LECAP solo se descuentan cuando IOL las informa al validar, así que el neto puede ser algo menor.
+- **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, y `validate_order` pide la declaración jurada (DDJJ) antes de dar costos. Por eso MEP y LECAP usan una comisión estimada de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador (MEP tiene dos puntas, LECAP una porque se tiene al vencimiento). La caución se muestra sin comisión porque IOL no la informa, así que su neto puede ser algo menor.
 - **Impuestos.** Los resultados son antes de impuestos.
 - **Stress test y ejecución.** En el backend, `POST /stress` y las rutas `/execute/*` todavía responden con datos simulados. El flujo completo funciona de punta a punta, pero no opera contra IOL.
 - **Trazas en memoria.** Se pierden al reiniciar el backend. El plan es guardarlas en Azure Storage.
