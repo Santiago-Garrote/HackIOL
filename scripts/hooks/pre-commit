@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Blocks committing .env files and age private keys.
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+bad=0
+for f in $staged; do
+  case "$(basename "$f")" in
+    .env|.env.*|*.agekey|keys.txt)
+      [ "$(basename "$f")" = ".env.example" ] && continue
+      echo "pre-commit: refusing to commit $f" >&2; bad=1 ;;
+  esac
+  if git show ":$f" 2>/dev/null | grep -q "AGE-SECRET-KEY-"; then
+    echo "pre-commit: $f contains an age private key" >&2; bad=1
+  fi
+done
+exit $bad

@@ -28,6 +28,26 @@
             gh
             git
           ];
+          shellHook = ''
+            git config core.hooksPath scripts/hooks 2>/dev/null || true
+          '';
+        };
+      });
+
+      apps = forAll (pkgs: {
+        # Decrypt secrets.enc.yaml into a local .env.
+        secrets = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "secrets" ''
+            set -euo pipefail
+            export PATH=${pkgs.lib.makeBinPath [ pkgs.sops pkgs.age pkgs.git ]}:$PATH
+            root=$(git rev-parse --show-toplevel)
+            : "''${SOPS_AGE_KEY_FILE:=$HOME/.config/sops/age/keys.txt}"
+            export SOPS_AGE_KEY_FILE
+            umask 077
+            sops decrypt --output-type dotenv "$root/secrets.enc.yaml" > "$root/.env"
+            echo "Wrote $root/.env"
+          '');
         };
       });
     };
