@@ -64,6 +64,21 @@ export const CRISES: readonly Crisis[] = [
   },
 ];
 
+/**
+ * El catálogo fijo es la semilla. Las crisis que se descubren buscando en internet
+ * (`discover.ts`) se suman acá y quedan disponibles mientras viva el proceso.
+ */
+const discovered = new Map<string, Crisis>();
+
+export function rememberCrisis(crisis: Crisis): void {
+  if (!CRISES.some((c) => c.id === crisis.id)) discovered.set(crisis.id, crisis);
+}
+
+/** Catálogo fijo + crisis descubiertas en internet. */
+export function allCrises(): Crisis[] {
+  return [...CRISES, ...discovered.values()];
+}
+
 export function getCrisis(id: string): Crisis | undefined {
-  return CRISES.find((c) => c.id === id);
+  return CRISES.find((c) => c.id === id) ?? discovered.get(id);
 }

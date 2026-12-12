@@ -3,7 +3,7 @@
  * La IA solo clasifica; los números del Stress test salen de `get_price_history`.
  * Con ANTHROPIC_API_KEY usa Claude; sin key, o si la llamada falla, usa palabras clave.
  */
-import { CRISES, getCrisis, type Crisis } from "./crises.js";
+import { allCrises, getCrisis, type Crisis } from "./crises.js";
 
 export interface Classification {
   crisis: Crisis | null;
@@ -33,7 +33,7 @@ export async function classifyHeadline(
 // ---------- IA ----------
 
 function buildPrompt(headline: string): string {
-  const catalog = CRISES.map((c) => ({ id: c.id, name: c.name, summary: c.summary, tags: c.tags }));
+  const catalog = allCrises().map((c) => ({ id: c.id, name: c.name, summary: c.summary, tags: c.tags }));
   return [
     "Sos un analista del mercado argentino. Tenés este catálogo de crisis pasadas:",
     JSON.stringify(catalog, null, 2),
@@ -137,7 +137,7 @@ function keywordsFor(c: Crisis): Set<string> {
 function classifyByKeywords(headline: string): Classification {
   const text = ` ${normalize(headline)} `;
   let best: { crisis: Crisis; score: number; matched: string[] } | null = null;
-  for (const crisis of CRISES) {
+  for (const crisis of allCrises()) {
     const matched = [...keywordsFor(crisis)].filter((k) => text.includes(` ${k} `));
     // Una frase pesa tantas palabras como tenga: "corrida cambiaria" vale más que "dolar".
     const score = matched.reduce((sum, k) => sum + k.split(" ").length, 0);
