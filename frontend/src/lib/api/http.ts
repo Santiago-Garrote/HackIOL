@@ -51,4 +51,6 @@ export const httpApi: Api = {
   getTrace: (id) => call(`/traces/${encodeURIComponent(id)}`, undefined, "/traces/:id"),
   listTraces: () => call("/traces"),
   fireRule: (req) => post("/rules/fire", req),
+  getRules: () => call("/rules"),
+  saveRules: (rules) => call("/rules", { method: "PUT", body: JSON.stringify(rules) }),
 };

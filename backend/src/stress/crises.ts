@@ -1,3 +1,5 @@
+import { kv, persistInBackground, type KvStore } from "../storage/kv.js";
+
 /** Catálogo de crisis pasadas que el Stress test puede repetir sobre las opciones. */
 export interface Crisis {
   /** Id estable: lo usan el clasificador de titulares y las trazas. */
@@ -66,12 +68,41 @@ export const CRISES: readonly Crisis[] = [
 
 /**
  * El catálogo fijo es la semilla. Las crisis que se descubren buscando en internet
- * (`discover.ts`) se suman acá y quedan disponibles mientras viva el proceso.
+ * (`discover.ts`) se suman acá y se copian al KV (Azure Blob en producción), así siguen
+ * disponibles después de un reinicio. `loadDiscoveredCrises` las trae de vuelta.
  */
 const discovered = new Map<string, Crisis>();
+const NS = "crises";
+const loaded = new WeakMap<KvStore, Promise<void>>();
 
 export function rememberCrisis(crisis: Crisis): void {
-  if (!CRISES.some((c) => c.id === crisis.id)) discovered.set(crisis.id, crisis);
+  if (CRISES.some((c) => c.id === crisis.id)) return;
+  discovered.set(crisis.id, crisis);
+  persistInBackground(NS, crisis.id, crisis);
+}
+
+/** Suma a memoria las crisis descubiertas que guardó el KV. Una vez por KV; si falla, reintenta la próxima. */
+export function loadDiscoveredCrises(): Promise<void> {
+  const store = kv();
+  let p = loaded.get(store);
+  if (!p) {
+    p = store
+      .list<Crisis>(NS)
+      .then((list) => {
+        for (const c of list) if (!discovered.has(c.id) && !CRISES.some((k) => k.id === c.id)) discovered.set(c.id, c);
+      })
+      .catch((err) => {
+        loaded.delete(store);
+        console.error("[crises] no se pudieron leer las crisis guardadas:", err);
+      });
+    loaded.set(store, p);
+  }
+  return p;
+}
+
+/** Solo tests: olvida las crisis descubiertas de memoria, como si el proceso reiniciara. */
+export function forgetLocalCrises(): void {
+  discovered.clear();
 }
 
 /** Catálogo fijo + crisis descubiertas en internet. */
