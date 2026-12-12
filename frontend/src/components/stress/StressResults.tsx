@@ -27,7 +27,7 @@ export function StressResults({ result }: { result: StressResponse }) {
         </>
       )}
 
-      <div className="flex flex-col gap-1 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3">
         <p className="text-sm font-medium text-ink">Esto no es una predicción: muestra qué pasó en una situación parecida.</p>
         <Disclaimer />
       </div>

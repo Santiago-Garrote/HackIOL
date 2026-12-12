@@ -26,6 +26,8 @@ export interface Api {
   confirmExecution(req: ExecuteConfirmRequest): Promise<ExecuteConfirmResponse>;
   getOrderStatus(orderId: string): Promise<OrderStatus>;
   getTrace(id: string): Promise<Trace>;
+  /** Trazas de la sesión, la más nueva primero. Alimenta Trazas y Actividad. */
+  listTraces(): Promise<Trace[]>;
 }
 
 /** `NEXT_PUBLIC_API_MODE=live` usa el backend; cualquier otro valor usa los mocks. */

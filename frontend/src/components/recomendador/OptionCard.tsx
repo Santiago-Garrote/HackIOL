@@ -15,6 +15,17 @@ const RISK_TONE: Record<RiskLevel, "gain" | "warn" | "loss"> = {
   alto: "loss",
 };
 
+/** Cuándo podés volver a tener la plata. Sale del tipo de instrumento y del plazo de liquidación (#71). */
+function liquidity(option: Option): string {
+  if (option.order.type === "caucion") return `Bloqueada ${formatDays(option.termDays)}, hasta el vencimiento`;
+  if (option.kind === "fci") return "Rescate en el día";
+  const settle = option.order.settlementTerm === "t0" ? "contado inmediato" : "en 24 hs";
+  if (option.kind === "lecap" || option.kind === "bono_ars" || option.kind === "bono_usd") {
+    return `Se liquida ${settle}; podés vender antes, al precio de ese día`;
+  }
+  return `Se liquida ${settle}`;
+}
+
 /** Una opción del ranking. La primera va resaltada como "Mejor opción". */
 export function OptionCard({ option, rank, mep }: { option: Option; rank: number; mep: number }) {
   const { profile } = useProfile();
@@ -47,7 +58,7 @@ export function OptionCard({ option, rank, mep }: { option: Option; rank: number
         </header>
 
         <div className="grid gap-5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <div className="rounded-2xl bg-canvas p-4">
+          <div className="rounded-lg bg-canvas p-4">
             <p className="text-sm text-muted">Al final tenés</p>
             <p className="tabular text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               {formatMoney(option.finalAmount)}
@@ -74,6 +85,10 @@ export function OptionCard({ option, rank, mep }: { option: Option; rank: number
                 <dd className="tabular text-lg font-semibold text-ink">{formatRate(option.tna)}</dd>
               </div>
             )}
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-muted">Liquidez</dt>
+              <dd className="font-medium text-ink">{liquidity(option)}</dd>
+            </div>
             <div>
               <dt className="text-muted">Comisiones</dt>
               <dd className="tabular text-lg font-semibold text-ink">{formatMoney(option.fees)}</dd>
@@ -84,7 +99,7 @@ export function OptionCard({ option, rank, mep }: { option: Option; rank: number
         <p className="text-ink">{option.explanation}</p>
 
         {option.breakevenMep != null && (
-          <p className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-dark">
+          <p className="rounded-lg bg-primary-soft px-4 py-3 text-sm text-primary-dark">
             Si el dólar MEP supera <strong className="tabular">{formatDollarQuote(option.breakevenMep)}</strong>, te convenía
             pasarte a dólares. Hoy está a <span className="tabular">{formatDollarQuote(mep)}</span>.
           </p>
