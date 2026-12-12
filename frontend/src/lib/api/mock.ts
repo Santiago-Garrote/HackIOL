@@ -33,7 +33,11 @@ const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(
 
 const traces = new Map<string, Trace>();
 const acceptedDdjj = new Set<string>();
-const validations = new Map<string, { traceId: string }>();
+const validations = new Map<string, { traceId: string; spendArs: number }>();
+/** Nombre de la regla que abrió cada traza de regla (#93). */
+const ruleByTrace = new Map<string, string>();
+/** Pesos que ya se usaron en operaciones confirmadas: el saldo baja, como en IOL. */
+let spentArs = 0;
 const orders = new Map<string, { createdAt: number; traceId: string; outcomeLogged: boolean }>();
 /** Traza de cada DDJJ pedida (por requestToken) y aceptada (por ddjjAcceptToken). */
 const ddjjTraceByRequest = new Map<string, string>();
@@ -132,6 +136,24 @@ function startExecutionTrace(req: ExecuteValidateRequest): Trace {
 function logExecutionContext(traceId: string, req: ExecuteValidateRequest) {
   if (hasStep(traceId, "data")) return;
   const { option, profile } = req;
+  const ruleName = ruleByTrace.get(option.traceId);
+  if (ruleName) {
+    addStep(traceId, "data", `Saldo y costos de ${option.instrument} consultados en IOL`, {
+      tools: option.order.type === "caucion" ? ["get_balance", "get_caucion_rate"] : ["get_balance", "get_asset_quote"],
+    });
+    addStep(traceId, "reasoning", "Tu regla propuso la operación; seguimos el camino seguro", {
+      steps: [
+        `Tu regla «${ruleName}» se activó y propuso «${option.title}».`,
+        `Antes de pedirle nada a IOL, chequeamos que tu perfil ${profile} permita ${option.instrument}.`,
+        "Después le pedimos a IOL que valide la operación y nos diga costos y comisiones.",
+        "Una regla nunca ejecuta sola: nada sale hasta que vos confirmes.",
+      ],
+    } satisfies ReasoningDetail);
+    addStep(traceId, "decision", `Ejecutar: ${option.title}`, {
+      why: `Lo propuso tu regla «${ruleName}». ${option.explanation}`,
+    });
+    return;
+  }
   addStep(traceId, "data", `Cotización y costos de ${option.instrument} consultados en IOL`, {
     tools: option.order.type === "caucion" ? ["get_caucion_rate", "get_balance"] : ["get_asset_quote", "get_balance"],
   });
@@ -196,7 +218,7 @@ const CRISIS_CATALOG = [
 export const mockApi: Api = {
   async getBalance() {
     await delay(300);
-    return { ...MOCK_BALANCE, asOf: now() };
+    return { ...MOCK_BALANCE, ars: Math.max(0, MOCK_BALANCE.ars - spentArs), asOf: now() };
   },
 
   async recommend(req) {
@@ -327,7 +349,8 @@ export const mockApi: Api = {
   async validateExecution(req): Promise<ExecuteValidateResponse> {
     await delay();
     const trace = startExecutionTrace(req);
-    addStep(trace.id, "trigger", `Ejecutar: ${req.option.title}`);
+    const ruleName = ruleByTrace.get(req.option.traceId);
+    addStep(trace.id, "trigger", ruleName ? `Regla «${ruleName}»: ${req.option.title}` : `Ejecutar: ${req.option.title}`);
     logExecutionContext(trace.id, req);
     // Política de perfil (#77): corre antes de cualquier validate_*. Si bloquea, a IOL no se le pide nada.
     const policy = checkPolicy(req.profile, req.option);
@@ -374,7 +397,10 @@ export const mockApi: Api = {
       };
     }
     const validationId = newId("val");
-    validations.set(validationId, { traceId: trace.id });
+    validations.set(validationId, {
+      traceId: trace.id,
+      spendArs: req.option.amount.currency === "ARS" ? req.option.amount.amount : 0,
+    });
     addStep(trace.id, "validation", "Validada por IOL", { validationId, cost });
     return { status: "ok", validationId, cost, risks: req.option.risks, traceId: trace.id };
   },
@@ -396,7 +422,10 @@ export const mockApi: Api = {
 
   async confirmExecution(req) {
     await delay(600);
-    if (!validations.has(req.validationId)) throw new Error("Validación inexistente o vencida");
+    const validation = validations.get(req.validationId);
+    if (!validation) throw new Error("Validación inexistente o vencida");
+    validations.delete(req.validationId);
+    spentArs += validation.spendArs;
     addStep(req.traceId, "confirmation", "Confirmaste la operación", {
       by: "Vos, desde la app",
       how: "Viste costos y riesgos y tocaste «Confirmar»",
@@ -421,6 +450,34 @@ export const mockApi: Api = {
       addStep(order.traceId, "outcome", "Orden ejecutada en el simulador", { ...status, tool: "get_order_status" });
     }
     return status;
+  },
+
+  async fireRule(req) {
+    await delay(300);
+    const trace = startTrace("rule");
+    ruleByTrace.set(trace.id, req.rule.name);
+    addStep(trace.id, "trigger", `Regla: ${req.rule.name}`, { description: req.rule.description, ruleId: req.rule.id });
+    addStep(trace.id, "data", `Saldo disponible: ${formatARS(req.balance.ars)} y ${formatUSD(req.balance.usd)}`, {
+      tools: ["get_balance"],
+      balance: req.balance,
+    });
+    addStep(trace.id, "reasoning", "Revisamos tu regla contra el saldo de la cuenta", { steps: req.steps } satisfies ReasoningDetail);
+    const option: Option = { ...req.proposal, traceId: trace.id };
+    addStep(trace.id, "decision", `Proponer: ${option.title}`, {
+      why: "Es lo que pide tu regla con el saldo de hoy. La propuesta espera tu confirmación.",
+    });
+    const policy = checkPolicy(req.profile, option);
+    addStep(
+      trace.id,
+      "validation",
+      policy.allowed
+        ? `Perfil ${req.profile}: ${option.instrument} está permitido. IOL valida costos recién cuando elegís ejecutar.`
+        : `Bloqueado por el perfil ${req.profile}. No se le pidió nada a IOL.`,
+      policy.allowed
+        ? { profile: req.profile, allowList: PROFILE_ALLOW_LIST[req.profile] }
+        : { profile: req.profile, allowList: PROFILE_ALLOW_LIST[req.profile], reason: policy.reason, blocked: true },
+    );
+    return { traceId: trace.id };
   },
 
   async getTrace(id) {
