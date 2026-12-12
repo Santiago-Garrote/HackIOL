@@ -119,6 +119,14 @@ resource "azurerm_container_app" "backend" {
         value = local.frontend_url
       }
       env {
+        name  = "MCP_TOKEN_STORE"
+        value = "azure-blob"
+      }
+      env {
+        name  = "TOKEN_CONTAINER"
+        value = azurerm_storage_container.token.name
+      }
+      env {
         name  = "TRACE_CONTAINER"
         value = azurerm_storage_container.traces.name
       }
