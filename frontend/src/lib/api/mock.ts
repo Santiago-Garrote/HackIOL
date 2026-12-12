@@ -12,6 +12,7 @@ import type { Api } from "./client";
 import { checkPolicy, PROFILE_ALLOW_LIST } from "@/lib/policy";
 import { formatARS, formatChange, formatMoney, formatQuote, formatUSD } from "@/lib/format";
 import type { AlternativeItem, AlternativesDetail, ConfirmationDetail, ReasoningDetail } from "@/lib/traceDetail";
+import type { ModuleTraceRequest } from "@/lib/modules/types";
 import { MOCK_ANALOG_PASO, MOCK_AS_OF, MOCK_BALANCE, MOCK_IMPACTS_PASO, MOCK_MEP, mockOptions } from "./fixtures";
 import { findMockStock, mockEquityOption } from "./fixtures";
 
@@ -154,12 +155,15 @@ function logExecutionContext(traceId: string, req: ExecuteValidateRequest) {
     });
     return;
   }
+  // Si la propuso un módulo del Auto inversor (guardián, cobros, seguro), lo decimos así y no como "Recomendador".
+  const fromModule = traces.get(option.traceId)?.kind === "module";
+  const origin = fromModule ? "a partir de la propuesta del Auto inversor" : "entre las opciones del Recomendador";
   addStep(traceId, "data", `Cotización y costos de ${option.instrument} consultados en IOL`, {
     tools: option.order.type === "caucion" ? ["get_caucion_rate", "get_balance"] : ["get_asset_quote", "get_balance"],
   });
   addStep(traceId, "reasoning", "Seguimos el camino seguro: perfil, validación de IOL y tu confirmación", {
     steps: [
-      `Elegiste «${option.title}» entre las opciones del Recomendador.`,
+      `Elegiste «${option.title}» ${origin}.`,
       `Antes de pedirle nada a IOL, chequeamos que tu perfil ${profile} permita ${option.instrument}.`,
       "Después le pedimos a IOL que valide la operación y nos diga costos y comisiones.",
       "Nada se ejecuta hasta que vos confirmes.",
@@ -175,7 +179,7 @@ function logExecutionContext(traceId: string, req: ExecuteValidateRequest) {
     );
   }
   addStep(traceId, "decision", `Ejecutar ${option.title} por ${formatMoney(option.amount)}`, {
-    why: "La elegiste vos entre las opciones del Recomendador.",
+    why: `La elegiste vos ${origin}.`,
   });
 }
 
@@ -487,3 +491,16 @@ export const mockApi: Api = {
     return structuredClone(trace);
   },
 };
+
+/** Traza de un módulo del Auto inversor (#94): disparador, datos, razonamiento, alternativas y decisión. */
+export function recordModuleTrace(req: ModuleTraceRequest): string {
+  const trace = startTrace("module");
+  addStep(trace.id, "trigger", req.trigger, { module: req.module, profile: req.profile });
+  addStep(trace.id, "data", req.data.summary, { tools: req.data.tools });
+  addStep(trace.id, "reasoning", req.reasoning[0] ?? "", { steps: req.reasoning } satisfies ReasoningDetail);
+  if (req.alternatives?.length) {
+    addStep(trace.id, "alternatives", `${req.alternatives.length} opciones miradas`, { options: req.alternatives } satisfies AlternativesDetail);
+  }
+  addStep(trace.id, "decision", req.decision.summary, { why: req.decision.why });
+  return trace.id;
+}
