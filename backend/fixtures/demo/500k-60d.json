@@ -1,0 +1,139 @@
+{
+  "request": {
+    "text": "Tengo 500 mil para 60 días",
+    "profile": "moderado"
+  },
+  "response": {
+    "intent": {
+      "amount": {
+        "currency": "ARS",
+        "amount": 500000
+      },
+      "termDays": 60
+    },
+    "options": [
+      {
+        "id": "opt-lecap-s16f7",
+        "kind": "lecap",
+        "instrument": "S16F7",
+        "title": "LECAP que vence el 16/02/2027",
+        "amount": {
+          "currency": "ARS",
+          "amount": 500000
+        },
+        "termDays": 64,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 519938.61
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 19938.61
+        },
+        "tna": 0.24892474490157035,
+        "fees": {
+          "currency": "ARS",
+          "amount": 2487.56
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
+          "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
+          "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ."
+        ],
+        "explanation": "Comprás la LECAP S16F7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (16/02/2027, en 64 días), por tus $500.000 cobrás $519.939: ganás $19.939, neto de una comisión estimada de $2.488 y antes de impuestos. La letra rinde una TNA de 24,9% antes de la comisión. Es la que más te deja de las 3 que comparamos: $3.500 más que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "S16F7",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 500000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-badac941"
+      },
+      {
+        "id": "opt-caucion",
+        "kind": "caucion",
+        "instrument": "Caución 60 días",
+        "title": "Caución colocadora a 60 días",
+        "amount": {
+          "currency": "ARS",
+          "amount": 500000
+        },
+        "termDays": 60,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 516438.36
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 16438.36
+        },
+        "tna": 0.2,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "La plata queda inmovilizada hasta el 10/02/2027: no la podés retirar antes.",
+          "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
+          "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
+        ],
+        "explanation": "Le prestás tus $500.000,00 a otros inversores por 60 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20% para ese plazo. El 10/02/2027 cobrás $516.438,36 (ganás $16.438,36), antes de impuestos; IOL no informó comisiones al validarla. Te deja $3.500 menos que la LECAP S16F7, antes de impuestos.",
+        "order": {
+          "type": "caucion",
+          "currency": "ARS",
+          "amount": 500000,
+          "termDays": 60
+        },
+        "traceId": "trace-badac941"
+      },
+      {
+        "id": "opt-mep",
+        "kind": "mep",
+        "instrument": "AL30 → AL30D",
+        "title": "Pasar a dólar MEP",
+        "amount": {
+          "currency": "ARS",
+          "amount": 500000
+        },
+        "termDays": 60,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 301.1
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 301.1
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 4965.99
+        },
+        "riskLevel": "medio",
+        "risks": [
+          "Parking de 1 día: entre comprar el AL30 y vender el AL30D tenés que esperar un día hábil, y en ese día el precio de los bonos puede moverse.",
+          "Si el dólar MEP baja de $1.659,14, te hubiera convenido quedarte en pesos.",
+          "Para operar dólar MEP IOL pide firmar una declaración jurada (DDJJ). Sin firmarla no puede calcular el costo exacto.",
+          "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de AL30 y AL30D. El costo exacto se confirma después de firmar la DDJJ."
+        ],
+        "explanation": "Comprás 590 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $500.000,00 te quedan US$301,10, neto de comisiones y antes de impuestos: un dólar de $1.659,14. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. En pesos lo comparamos con el dólar MEP de hoy ($1.639): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.659. Te deja $22.800 menos que la caución, antes de impuestos.",
+        "breakevenMep": 1659.14,
+        "order": {
+          "type": "order",
+          "symbol": "AL30",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 500000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-badac941"
+      }
+    ],
+    "mep": 1639.45,
+    "asOf": "2026-12-12T18:17:24.063Z",
+    "traceId": "trace-badac941"
+  }
+}
