@@ -9,6 +9,10 @@
  *   never opens a browser.
  * - Refresh: the SDK refreshes on a 401; `ensureFreshTokens` also refreshes
  *   proactively when the stored access token is (about to be) expired.
+ * - IOL rotates refresh tokens, and several processes may share the store
+ *   (backend + record-fixture). So state is re-read from the store on every
+ *   access (a refresh done by another process is picked up), and an
+ *   invalid_grant only clears the stored tokens if they are the ones that failed.
  */
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js';
@@ -43,7 +47,8 @@ export interface IolOAuthProviderOptions {
 export class IolOAuthProvider implements OAuthClientProvider {
   private readonly store: TokenStore;
   private readonly onAuthorizationUrl?: (url: URL) => void | Promise<void>;
-  private cache?: StoredOAuthState;
+  /** Tokens last handed to the SDK: the ones an invalid_grant refers to. */
+  private lastTokens?: OAuthTokens;
   private readonly stateValue = randomBytes(16).toString('hex');
 
   constructor(opts: IolOAuthProviderOptions = {}) {
@@ -70,16 +75,14 @@ export class IolOAuthProvider implements OAuthClientProvider {
     return this.stateValue;
   }
 
-  private async read(): Promise<StoredOAuthState> {
-    this.cache ??= await this.store.load();
-    return this.cache;
+  private read(): Promise<StoredOAuthState> {
+    return this.store.load();
   }
 
   private async update(patch: Partial<StoredOAuthState>): Promise<void> {
     // Re-read so a concurrent writer's fields we don't touch are kept.
     const current = await this.store.load();
-    this.cache = { ...current, ...patch };
-    await this.store.save(this.cache);
+    await this.store.save({ ...current, ...patch });
   }
 
   async clientInformation(): Promise<OAuthClientInformationMixed | undefined> {
@@ -95,7 +98,8 @@ export class IolOAuthProvider implements OAuthClientProvider {
   }
 
   async tokens(): Promise<OAuthTokens | undefined> {
-    return (await this.read()).tokens;
+    this.lastTokens = (await this.read()).tokens;
+    return this.lastTokens;
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
@@ -124,8 +128,16 @@ export class IolOAuthProvider implements OAuthClientProvider {
     const patch: Partial<StoredOAuthState> = {};
     if (scope === 'all' || scope === 'client') patch.clientInformation = undefined;
     if (scope === 'all' || scope === 'tokens') {
-      patch.tokens = undefined;
-      patch.tokensExpireAt = undefined;
+      const stored = (await this.read()).tokens;
+      // Another process already refreshed: keep its tokens, the SDK retries with them.
+      const refreshedElsewhere =
+        stored?.refresh_token !== undefined &&
+        this.lastTokens?.refresh_token !== undefined &&
+        stored.refresh_token !== this.lastTokens.refresh_token;
+      if (!refreshedElsewhere) {
+        patch.tokens = undefined;
+        patch.tokensExpireAt = undefined;
+      }
     }
     if (scope === 'all' || scope === 'verifier') patch.codeVerifier = undefined;
     await this.update(patch);
