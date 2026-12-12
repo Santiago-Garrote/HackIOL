@@ -9,7 +9,7 @@ export interface PlaybookStep {
 }
 export interface PlaybookTrace {
   id: string;
-  kind: "recommend" | "stress" | "execute";
+  kind: "recommend" | "stress" | "execute" | "module" | "rule";
   createdAt: string;
   steps: readonly PlaybookStep[];
 }
@@ -30,6 +30,8 @@ const TITLES: Record<Trace["kind"], string> = {
   recommend: "Dónde pongo $X por N días",
   stress: "Qué le pasa a mi cartera si se repite una crisis",
   execute: "Ejecutar una operación en IOL",
+  module: "Correr un módulo opcional",
+  rule: "Aplicar una regla del Auto inversor",
 };
 
 /** Tools de IOL que suelen usarse si la traza no dejó registro explícito. */
@@ -37,6 +39,8 @@ const DEFAULT_TOOLS: Record<Trace["kind"], string[]> = {
   recommend: ["get_balance", "get_caucion_rate", "validate_caucion", "get_yield_curve", "simulate_fixed_income_by_amount"],
   stress: ["get_portfolio", "get_price_history"],
   execute: ["validate_order", "validate_caucion", "get_ddjj", "place_order", "place_caucion"],
+  module: [],
+  rule: [],
 };
 
 const TOOL_NAME = /\b((?:get|validate|simulate|place|subscribe|redeem|accept|cancel|show|create|delete|update)_[a-z_]+)\b/g;
