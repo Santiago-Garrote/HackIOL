@@ -34,4 +34,33 @@ if (copy !== original) {
   console.error("Copiá el archivo del frontend debajo del encabezado.");
   process.exit(1);
 }
+
+// contracts/option.ts es la fuente de verdad de Option y sus tipos (M0-B6, #22).
+// Cada declaración exportada de ahí tiene que estar igual (sin comentarios ni espacios) en las dos copias.
+const optionPath = fileURLToPath(new URL("../../contracts/option.ts", import.meta.url));
+const normalize = (src) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/\s+/g, " ").trim();
+const declarations = (src) => {
+  const out = new Map();
+  for (const chunk of src.split(/^(?=export )/m)) {
+    const name = /^export (?:type|interface|const) (\w+)/.exec(chunk)?.[1];
+    if (name) out.set(name, normalize(chunk));
+  }
+  return out;
+};
+if (existsSync(optionPath)) {
+  const source = declarations(read(optionPath));
+  let bad = 0;
+  for (const [label, text] of [["backend/src/contracts.ts", copy], ["frontend/src/lib/contracts.ts", original]]) {
+    const mine = declarations(text);
+    for (const [name, decl] of source) {
+      if (mine.get(name) !== decl) {
+        console.error(`check:contracts: ${label} no coincide con contracts/option.ts en "${name}".`);
+        bad++;
+      }
+    }
+  }
+  if (bad) process.exit(1);
+  console.log(`check:contracts: OK, ${source.size} declaraciones de contracts/option.ts coinciden en ambas copias.`);
+}
 console.log("check:contracts: OK, los contratos coinciden.");
