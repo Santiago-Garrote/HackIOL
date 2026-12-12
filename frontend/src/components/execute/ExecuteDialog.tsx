@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import type { ExecutionCost, Option, OrderState } from "@/lib/contracts";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { ExecutionCost, Option } from "@/lib/contracts";
 import { formatMoney } from "@/lib/format";
-import { Badge, Button, ErrorNote, Spinner } from "@/components/ui";
+import { Button, ErrorNote, Spinner } from "@/components/ui";
 import { Disclaimer } from "@/components/Disclaimer";
-import type { ExecuteFlow } from "./useExecuteFlow";
+import { OrderProgress } from "./OrderProgress";
+import type { ExecuteFlow, Validation } from "./useExecuteFlow";
 
 /**
  * Diálogo modal del flujo de ejecución. Usa `<dialog>` nativo con `showModal()`:
@@ -17,7 +18,7 @@ export function ExecuteDialog({ option, flow, onClose }: { option: Option; flow:
   const titleId = useId();
   const { phase } = flow;
   // Mientras se manda la orden no dejamos cerrar: el resultado se perdería.
-  const locked = phase.name === "confirming";
+  const locked = phase.name === "confirming" || phase.name === "accepting_ddjj";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -111,28 +112,64 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
       );
     }
 
-    case "done": {
-      const { result } = phase;
+    case "handoff": {
+      const { validation } = phase;
       return (
         <>
-          <div role="status" className="rounded-2xl bg-gain-soft px-5 py-4">
-            <p className="font-bold text-gain">Listo, la orden quedó enviada.</p>
-            <p className="mt-1 text-sm text-ink">IOL la está procesando. Podés seguirla con este número.</p>
+          <div>
+            <h3 className="text-xl font-bold text-navy">Revisá y confirmá en IOL</h3>
+            <p className="mt-1 text-sm text-muted">IOL validó la operación. Esto es lo que se va a hacer:</p>
           </div>
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-            <dt className="text-muted">Número de orden</dt>
-            <dd className="font-mono font-semibold break-all">{result.orderId}</dd>
-            <dt className="text-muted">Estado</dt>
-            <dd>
-              <OrderStateBadge state={result.status.state} />
-            </dd>
-          </dl>
+          <OperationSummary option={option} />
+          <CostBreakdown cost={validation.cost} />
+          <RiskList risks={validation.risks} />
+          <div className="rounded-2xl bg-primary-soft px-5 py-4 text-sm">
+            <p className="font-semibold text-primary-dark">Tu cuenta está en modo &ldquo;Confirmar operaciones&rdquo;</p>
+            <p className="mt-1 text-ink">
+              Por seguridad, IOL no deja que Blindame ejecute por vos. La confirmás vos desde IOL con un link de un solo uso. Hasta
+              que no la confirmes ahí, no se ejecuta nada.
+            </p>
+          </div>
+          <Footer>
+            <Disclaimer className="sm:mr-auto" />
+            <Button variant="secondary" onClick={onClose}>
+              Cerrar
+            </Button>
+            <a
+              href={validation.confirmationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              Confirmar en IOL
+              <span aria-hidden>↗</span>
+              <span className="sr-only">(se abre en una pestaña nueva)</span>
+            </a>
+          </Footer>
+        </>
+      );
+    }
+
+    case "ddjj":
+    case "accepting_ddjj":
+      return (
+        <DdjjPanel
+          validation={phase.validation}
+          busy={phase.name === "accepting_ddjj"}
+          onAccept={flow.acceptDdjj}
+          onCancel={onClose}
+        />
+      );
+
+    case "done":
+      return (
+        <>
+          <OrderProgress result={phase.result} />
           <Footer>
             <Button onClick={onClose}>Cerrar</Button>
           </Footer>
         </>
       );
-    }
 
     case "blocked":
       return (
@@ -164,6 +201,63 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
         </>
       );
   }
+}
+
+/** Declaración jurada: se muestra completa y solo se acepta con el sí explícito del usuario. */
+function DdjjPanel({
+  validation,
+  busy,
+  onAccept,
+  onCancel,
+}: {
+  validation: Validation<"requires_ddjj">;
+  busy: boolean;
+  onAccept: () => void;
+  onCancel: () => void;
+}) {
+  const [agreed, setAgreed] = useState(false);
+  const checkboxId = useId();
+  const textId = useId();
+  const { ddjj } = validation;
+
+  return (
+    <>
+      <div>
+        <h3 className="text-xl font-bold text-navy">IOL pide una declaración jurada</h3>
+        <p className="mt-1 text-sm text-muted">
+          Antes de seguir tenés que leerla y aceptarla vos. Tiene efecto legal: si no estás de acuerdo, cancelá y no se hace nada.
+        </p>
+      </div>
+      <section aria-labelledby={textId} className="rounded-2xl border border-line">
+        <h4 id={textId} className="border-b border-line px-5 py-3 font-semibold text-navy">
+          {ddjj.title}
+        </h4>
+        <p tabIndex={0} className="max-h-60 overflow-y-auto px-5 py-4 text-sm leading-relaxed whitespace-pre-line">
+          {ddjj.text}
+        </p>
+      </section>
+      <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-3 rounded-2xl bg-canvas px-5 py-4 text-sm font-semibold">
+        <input
+          id={checkboxId}
+          type="checkbox"
+          required
+          checked={agreed}
+          disabled={busy}
+          onChange={(e) => setAgreed(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-primary"
+        />
+        Leí y acepto esta declaración jurada
+      </label>
+      <Footer>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </Button>
+        <Button onClick={onAccept} disabled={!agreed || busy} aria-busy={busy}>
+          {busy ? "Aceptando…" : "Aceptar y continuar"}
+        </Button>
+      </Footer>
+    </>
+  );
 }
 
 function Footer({ children }: { children: ReactNode }) {
@@ -243,17 +337,4 @@ export function RiskList({ risks }: { risks: string[] }) {
       </ul>
     </section>
   );
-}
-
-const ORDER_STATE: Record<OrderState, { label: string; tone: "info" | "gain" | "loss" | "neutral" }> = {
-  pending: { label: "Pendiente", tone: "info" },
-  partially_filled: { label: "Ejecutada en parte", tone: "info" },
-  filled: { label: "Ejecutada", tone: "gain" },
-  cancelled: { label: "Cancelada", tone: "neutral" },
-  rejected: { label: "Rechazada", tone: "loss" },
-};
-
-export function OrderStateBadge({ state }: { state: OrderState }) {
-  const { label, tone } = ORDER_STATE[state];
-  return <Badge tone={tone}>{label}</Badge>;
 }
