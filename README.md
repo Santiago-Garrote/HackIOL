@@ -20,7 +20,9 @@ cd HackIOL
 Real values live encrypted in `secrets.enc.yaml` (sops + age; recipients in `.sops.yaml`). `.env.example` lists the variable names.
 
 1. `nix develop`
-2. Generate your key once: `age-keygen -o ~/.config/sops/age/keys.txt` and send the **public** key (`age1...`) to the team.
+2. Generate your key once: `age-keygen -o ~/.config/sops/age/keys.txt` and send the **public** key (`age1...`) to a teammate who already has access. They add it to `.sops.yaml` and run `sops updatekeys secrets.enc.yaml`.
 3. `nix run .#secrets` decrypts into a local `.env`.
 
 The dev shell installs a pre-commit hook that blocks committing `.env` files and age private keys.
+
+`secrets.enc.yaml` holds `CHANGEME` placeholders until real values are set with `sops secrets.enc.yaml`.
