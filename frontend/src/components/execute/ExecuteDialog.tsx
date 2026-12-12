@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ExecutionCost, Option, OrderState } from "@/lib/contracts";
 import { formatMoney } from "@/lib/format";
 import { Badge, Button, ErrorNote, Spinner } from "@/components/ui";
 import { Disclaimer } from "@/components/Disclaimer";
-import type { ExecuteFlow } from "./useExecuteFlow";
+import type { ExecuteFlow, Validation } from "./useExecuteFlow";
 
 /**
  * Diálogo modal del flujo de ejecución. Usa `<dialog>` nativo con `showModal()`:
@@ -17,7 +17,7 @@ export function ExecuteDialog({ option, flow, onClose }: { option: Option; flow:
   const titleId = useId();
   const { phase } = flow;
   // Mientras se manda la orden no dejamos cerrar: el resultado se perdería.
-  const locked = phase.name === "confirming";
+  const locked = phase.name === "confirming" || phase.name === "accepting_ddjj";
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -141,6 +141,17 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
       );
     }
 
+    case "ddjj":
+    case "accepting_ddjj":
+      return (
+        <DdjjPanel
+          validation={phase.validation}
+          busy={phase.name === "accepting_ddjj"}
+          onAccept={flow.acceptDdjj}
+          onCancel={onClose}
+        />
+      );
+
     case "done": {
       const { result } = phase;
       return (
@@ -194,6 +205,63 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
         </>
       );
   }
+}
+
+/** Declaración jurada: se muestra completa y solo se acepta con el sí explícito del usuario. */
+function DdjjPanel({
+  validation,
+  busy,
+  onAccept,
+  onCancel,
+}: {
+  validation: Validation<"requires_ddjj">;
+  busy: boolean;
+  onAccept: () => void;
+  onCancel: () => void;
+}) {
+  const [agreed, setAgreed] = useState(false);
+  const checkboxId = useId();
+  const textId = useId();
+  const { ddjj } = validation;
+
+  return (
+    <>
+      <div>
+        <h3 className="text-xl font-bold text-navy">IOL pide una declaración jurada</h3>
+        <p className="mt-1 text-sm text-muted">
+          Antes de seguir tenés que leerla y aceptarla vos. Tiene efecto legal: si no estás de acuerdo, cancelá y no se hace nada.
+        </p>
+      </div>
+      <section aria-labelledby={textId} className="rounded-2xl border border-line">
+        <h4 id={textId} className="border-b border-line px-5 py-3 font-semibold text-navy">
+          {ddjj.title}
+        </h4>
+        <p tabIndex={0} className="max-h-60 overflow-y-auto px-5 py-4 text-sm leading-relaxed whitespace-pre-line">
+          {ddjj.text}
+        </p>
+      </section>
+      <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-3 rounded-2xl bg-canvas px-5 py-4 text-sm font-semibold">
+        <input
+          id={checkboxId}
+          type="checkbox"
+          required
+          checked={agreed}
+          disabled={busy}
+          onChange={(e) => setAgreed(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-primary"
+        />
+        Leí y acepto esta declaración jurada
+      </label>
+      <Footer>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </Button>
+        <Button onClick={onAccept} disabled={!agreed || busy} aria-busy={busy}>
+          {busy ? "Aceptando…" : "Aceptar y continuar"}
+        </Button>
+      </Footer>
+    </>
+  );
 }
 
 function Footer({ children }: { children: ReactNode }) {
