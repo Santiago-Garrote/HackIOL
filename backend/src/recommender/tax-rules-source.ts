@@ -1,5 +1,6 @@
 import type { InstrumentKind } from "../contracts.js";
 import { askWithWebSearch, extractJson, type WebCitation, type WebSearchOptions } from "../ai/web-search.js";
+import { claudeCliEnabled } from "../ai/claude-cli.js";
 import { now } from "../util.js";
 import { TAX_RULES, type TaxRule, type TaxRules } from "./taxes.js";
 
@@ -49,10 +50,10 @@ function fixed(): LoadedTaxRules {
 export async function loadTaxRules(opts: LoadTaxRulesOptions = {}): Promise<LoadedTaxRules> {
   const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
   // Sin key no hay búsqueda ni cache: exactamente la tabla fija de siempre.
-  if (!apiKey) return fixed();
+  if (!apiKey && !claudeCliEnabled()) return fixed();
   if (!opts.force && cache && cache.expiresAt > Date.now()) return cache.value;
   if (inFlight) return inFlight;
-  inFlight = fetchRules({ ...opts, apiKey })
+  inFlight = fetchRules({ ...opts, ...(apiKey ? { apiKey } : {}) })
     .then((value) => {
       // Si la búsqueda no sirvió, cacheamos igual (más corto) para no pegarle a la API en cada pedido.
       const ttl = value.source === "internet" ? (opts.ttlMs ?? DEFAULT_TTL_MS) : Math.min(opts.ttlMs ?? DEFAULT_TTL_MS, 10 * 60 * 1000);
@@ -90,7 +91,7 @@ interface RawRule {
   source?: unknown;
 }
 
-async function fetchRules(opts: LoadTaxRulesOptions & { apiKey: string }): Promise<LoadedTaxRules> {
+async function fetchRules(opts: LoadTaxRulesOptions): Promise<LoadedTaxRules> {
   let answer;
   try {
     answer = await askWithWebSearch(prompt(), {

@@ -174,6 +174,7 @@ Cada paso del cálculo se anota en la traza de la recomendación, que se consult
 - **Trazas y estado.** Sin `AZURE_STORAGE_CONNECTION_STRING` quedan en memoria y se pierden al reiniciar el backend; con esa variable se guardan en Azure Blob Storage: las trazas en `TRACE_CONTAINER` y el resto del estado (opciones recomendadas por 24 h, crisis descubiertas, reglas permanentes y el listado de `GET /traces`) en `STATE_CONTAINER` (`backend/src/storage/kv.ts`).
 - **Reglas permanentes.** En modo live se guardan en el backend (`GET /rules`, `PUT /rules`); la primera vez se suben las que hubiera en el `localStorage` del navegador. En modo mock siguen en `localStorage`.
 - **Modo fixture.** Solo cubre los montos y plazos grabados.
+- **IA sin API key, solo en tu máquina.** Con `CLAUDE_CLI=1` y sin `ANTHROPIC_API_KEY`, el clasificador y las búsquedas web usan tu Claude Code logueado (`claude -p`, solo con la herramienta WebSearch). Es para probar localmente con tu propia sesión; no se activa con `NODE_ENV=production` y no va en el contenedor ni en Azure: ahí se usa una API key.
 - **Crisis del Stress test.** El catálogo de `backend/src/stress/crises.ts` es la semilla. Si ningún caso se parece al titular y hay `ANTHROPIC_API_KEY`, Claude busca en internet el antecedente histórico más parecido y su ventana de fechas (`backend/src/stress/discover.ts`, con las fuentes en la traza). Los shocks siempre salen de `get_price_history` de IOL. Sin key, se usa solo el catálogo.
 
 ## Próximos pasos

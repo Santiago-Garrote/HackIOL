@@ -4,6 +4,7 @@
  * Con ANTHROPIC_API_KEY usa Claude; sin key, o si la llamada falla, usa palabras clave.
  */
 import { allCrises, getCrisis, type Crisis } from "./crises.js";
+import { askClaudeCli, claudeCliEnabled } from "../ai/claude-cli.js";
 
 export interface Classification {
   crisis: Crisis | null;
@@ -26,6 +27,11 @@ export async function classifyHeadline(
   if (apiKey) {
     const viaAi = await classifyWithAi(headline, apiKey, opts?.fetchImpl ?? fetch);
     if (viaAi) return viaAi;
+  } else if (!opts?.fetchImpl && claudeCliEnabled()) {
+    // Modo local: Claude Code logueado en la máquina (ver ai/claude-cli.ts).
+    const text = await askClaudeCli(buildPrompt(headline), { model: MODEL, timeoutMs: 60_000 });
+    const viaCli = text ? parseClassification(text) : null;
+    if (viaCli) return viaCli;
   }
   return classifyByKeywords(headline);
 }
@@ -69,7 +75,15 @@ async function classifyWithAi(
     if (!res.ok) return null;
     const data = (await res.json()) as { content?: { type?: string; text?: string }[] };
     const text = data.content?.find((b) => b.type === "text")?.text;
-    if (!text) return null;
+    return text ? parseClassification(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lee el JSON `{id, reason}` del modelo. `null` si no se puede leer. */
+function parseClassification(text: string): Classification | null {
+  try {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start < 0 || end <= start) return null;
