@@ -1,6 +1,8 @@
-import type { ExecuteValidateResponse, OrderStatus, Trace, TraceStep, TraceStepKind } from "@/lib/contracts";
+import type { ExecuteValidateRequest, ExecuteValidateResponse, OrderStatus, Trace, TraceStep, TraceStepKind } from "@/lib/contracts";
 import type { Api } from "./client";
+import { checkPolicy, PROFILE_ALLOW_LIST } from "@/lib/policy";
 import { MOCK_ANALOG_PASO, MOCK_AS_OF, MOCK_BALANCE, MOCK_IMPACTS_PASO, MOCK_MEP, mockOptions } from "./fixtures";
+import { findMockStock, mockEquityOption } from "./fixtures";
 
 /**
  * API simulada en memoria, para desarrollar sin backend.
@@ -21,7 +23,10 @@ const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(
 const traces = new Map<string, Trace>();
 const acceptedDdjj = new Set<string>();
 const validations = new Map<string, { traceId: string }>();
-const orders = new Map<string, { createdAt: number }>();
+const orders = new Map<string, { createdAt: number; traceId: string; outcomeLogged: boolean }>();
+/** Traza de cada DDJJ pedida (por requestToken) y aceptada (por ddjjAcceptToken). */
+const ddjjTraceByRequest = new Map<string, string>();
+const ddjjTraceByAccept = new Map<string, string>();
 
 function startTrace(kind: Trace["kind"], links: string[] = []): Trace {
   const trace: Trace = { id: newId("trace"), kind, createdAt: now(), links, steps: [] };
@@ -29,11 +34,30 @@ function startTrace(kind: Trace["kind"], links: string[] = []): Trace {
   return trace;
 }
 
+/**
+ * Agrega un paso. El disparador es uno solo por traza y va primero: si la traza ya
+ * tiene uno (por ejemplo, al retomarla después de la DDJJ), el nuevo se ignora.
+ */
 function addStep(traceId: string, step: TraceStepKind, summary: string, detail?: unknown) {
   const trace = traces.get(traceId);
   if (!trace) return;
   const entry: TraceStep = { step, at: now(), summary, detail };
+  if (step === "trigger") {
+    if (trace.steps.some((s) => s.step === "trigger")) return;
+    trace.steps.unshift(entry);
+    return;
+  }
   trace.steps.push(entry);
+}
+
+/**
+ * Traza de una ejecución. Si viene con la DDJJ aceptada, sigue la misma traza que
+ * pidió la DDJJ, así el pedido y la aceptación quedan en el mismo paso a paso.
+ */
+function startExecutionTrace(req: ExecuteValidateRequest): Trace {
+  const previous = req.ddjjAcceptToken ? traces.get(ddjjTraceByAccept.get(req.ddjjAcceptToken) ?? "") : undefined;
+  if (previous) return previous;
+  return startTrace("execute", [req.option.traceId]);
 }
 
 /** Saca monto y plazo de un texto como "Tengo $1.000.000 para 30 días". */
@@ -64,6 +88,9 @@ export const mockApi: Api = {
       tools: ["get_caucion_rates", "get_yield_curve", "get_asset_quote"],
     });
     const options = mockOptions(amount, termDays, trace.id);
+    // "compralo en GGAL": si el texto nombra una acción, va primera (y la política de perfil decide si se puede).
+    const stock = findMockStock(req.text);
+    if (stock) options.unshift(mockEquityOption(stock, amount, termDays, trace.id));
     addStep(trace.id, "alternatives", `${options.length} opciones comparadas`, options.map((o) => o.id));
     addStep(trace.id, "decision", `Primera opción: ${options[0].title}`);
     return {
@@ -108,15 +135,29 @@ export const mockApi: Api = {
 
   async validateExecution(req): Promise<ExecuteValidateResponse> {
     await delay();
-    const trace = startTrace("execute", [req.option.traceId]);
+    const trace = startExecutionTrace(req);
     addStep(trace.id, "trigger", `Ejecutar: ${req.option.title}`);
+    // Política de perfil (#77): corre antes de cualquier validate_*. Si bloquea, a IOL no se le pide nada.
+    const policy = checkPolicy(req.profile, req.option);
+    if (!policy.allowed) {
+      addStep(trace.id, "validation", `Bloqueado por el perfil ${req.profile}. No se le pidió nada a IOL.`, {
+        profile: req.profile,
+        kind: req.option.kind,
+        allowList: PROFILE_ALLOW_LIST[req.profile],
+        reason: policy.reason,
+      });
+      return { status: "blocked", reason: policy.reason, traceId: trace.id };
+    }
+    addStep(trace.id, "validation", `Perfil ${req.profile}: ${req.option.instrument} está permitido`);
     const needsDdjj = req.option.kind === "mep" && !(req.ddjjAcceptToken && acceptedDdjj.has(req.ddjjAcceptToken));
     if (needsDdjj) {
       addStep(trace.id, "validation", "IOL pide una declaración jurada antes de operar");
+      const requestToken = newId("ddjj-req");
+      ddjjTraceByRequest.set(requestToken, trace.id);
       return {
         status: "requires_ddjj",
         ddjj: {
-          requestToken: newId("ddjj-req"),
+          requestToken,
           title: "Declaración jurada para operar dólar MEP",
           text: "Declaro que no operé dólar oficial en los últimos 90 días y que no lo haré en los próximos 90 días.",
         },
@@ -149,7 +190,9 @@ export const mockApi: Api = {
     await delay(300);
     const token = newId("ddjj-ok");
     acceptedDdjj.add(token);
-    addStep(req.traceId, "confirmation", "El usuario aceptó la declaración jurada");
+    const traceId = ddjjTraceByRequest.get(req.requestToken) ?? req.traceId;
+    ddjjTraceByAccept.set(token, traceId);
+    addStep(traceId, "confirmation", "El usuario aceptó la declaración jurada");
     return { ddjjAcceptToken: token };
   },
 
@@ -158,7 +201,7 @@ export const mockApi: Api = {
     if (!validations.has(req.validationId)) throw new Error("Validación inexistente o vencida");
     addStep(req.traceId, "confirmation", "El usuario confirmó la operación");
     const orderId = newId("ord");
-    orders.set(orderId, { createdAt: Date.now() });
+    orders.set(orderId, { createdAt: Date.now(), traceId: req.traceId, outcomeLogged: false });
     const status: OrderStatus = { orderId, state: "pending", updatedAt: now() };
     addStep(req.traceId, "outcome", `Orden ${orderId} enviada al simulador`, status);
     return { orderId, status, traceId: req.traceId };
@@ -169,7 +212,12 @@ export const mockApi: Api = {
     const order = orders.get(orderId);
     if (!order) throw new Error(`Orden ${orderId} no encontrada`);
     const state = Date.now() - order.createdAt > 2_000 ? "filled" : "pending";
-    return { orderId, state, updatedAt: now() };
+    const status: OrderStatus = { orderId, state, updatedAt: now() };
+    if (state === "filled" && !order.outcomeLogged) {
+      order.outcomeLogged = true;
+      addStep(order.traceId, "outcome", "Orden ejecutada en el simulador", { ...status, tool: "get_order_status" });
+    }
+    return status;
   },
 
   async getTrace(id) {
