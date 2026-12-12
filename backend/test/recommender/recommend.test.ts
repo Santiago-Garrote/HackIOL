@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
+import { unitFixtures } from "../unit-fixtures.js";
 import type { McpClient } from "../../src/mcp/types.js";
 import { HttpError } from "../../src/http-error.js";
 import { recommend } from "../../src/recommender/index.js";
@@ -11,7 +12,7 @@ import { getTrace } from "../../src/traces/store.js";
 class GuardedClient implements McpClient {
   calls: string[] = [];
   constructor(
-    private readonly inner: McpClient = new FixtureMcpClient(),
+    private readonly inner: McpClient = unitFixtures(),
     private readonly failing: string[] = [],
   ) {}
   async callTool<T>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -45,13 +46,13 @@ describe("recommend (fixtures del 12/12/2026)", () => {
   });
 
   it("si una opción falla, devuelve las demás", async () => {
-    const mcp = new GuardedClient(new FixtureMcpClient(), ["get_yield_curve"]);
+    const mcp = new GuardedClient(unitFixtures(), ["get_yield_curve"]);
     const res = await recommend({ text: "Tengo $1.000.000 para 30 días", profile: "moderado" }, mcp);
     expect(res.options.map((o) => o.kind).sort()).toEqual(["caucion", "mep"]);
   });
 
   it("si IOL no da cotizaciones, quedan las opciones en pesos y mep = 0", async () => {
-    const mcp = new GuardedClient(new FixtureMcpClient(), ["get_asset_quote"]);
+    const mcp = new GuardedClient(unitFixtures(), ["get_asset_quote"]);
     const res = await recommend({ text: "Tengo $1.000.000 para 30 días", profile: "moderado" }, mcp);
     expect(res.mep).toBe(0);
     expect(res.options.map((o) => o.kind).sort()).toEqual(["caucion", "lecap"]);
@@ -119,7 +120,7 @@ describe("traza de la recomendación (#48)", () => {
   });
 
   it("los descartes van con su motivo", async () => {
-    const res = await recommend({ text: "Tengo $100.000 para 7 días", profile: "moderado" }, new GuardedClient(new FixtureMcpClient(), ["get_yield_curve"]));
+    const res = await recommend({ text: "Tengo $100.000 para 7 días", profile: "moderado" }, new GuardedClient(unitFixtures(), ["get_yield_curve"]));
     const alt = [...getTrace(res.traceId)!.steps].reverse().find((s) => s.step === "alternatives")!;
     expect((alt.detail as { discarded: Array<{ option: string; reason: string }> }).discarded).toEqual([
       { option: "LECAP", reason: "no se pudo armar la opción" },
@@ -132,5 +133,24 @@ describe("traza de la recomendación (#48)", () => {
     await expect(tracedMcp(inner, "t").callTool("place_order", {})).rejects.toThrow(/no puede llamar/);
     await expect(tracedMcp(inner, "t").callTool("accept_ddjj", {})).rejects.toThrow(/no puede llamar/);
     expect(inner.calls).toEqual([]);
+  });
+});
+
+describe("fromTraceId (#87)", () => {
+  it("POST /recommend con fromTraceId: la nueva traza la enlaza", async () => {
+    const app = createApp({ config: { ...loadConfig({}), mcpMode: "fixture" }, mcp: new GuardedClient() });
+    const res = await app.request("/recommend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Tengo $1.000.000 para 30 días", profile: "moderado", fromTraceId: "trace-stress-1" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { traceId: string };
+    expect(getTrace(body.traceId)!.links).toEqual(["trace-stress-1"]);
+  });
+
+  it("sin fromTraceId, sin links", async () => {
+    const res = await recommend({ text: "Tengo $1.000.000 para 30 días", profile: "moderado" }, new GuardedClient());
+    expect(getTrace(res.traceId)!.links).toEqual([]);
   });
 });

@@ -23,3 +23,17 @@ Guardá la respuesta tal cual la devuelve la tool, con su envoltorio (`{"result"
 | `validate_caucion__amount=1000000__caucion_type=colocadora__currency=ARS__days=<N>.json` (N = 1, 30) | `validate_caucion` ($1.000.000, ARS, colocadora). Solo trae `valid` y `validation_id`: **no informa comisiones** | Simulador, 12/12/2026 |
 | `validate_caucion.json` | `validate_caucion` para cualquier monto y plazo (copia de la de 30 días) | Simulador, 12/12/2026 |
 | `get_balance.json` | `get_balance` | Simulador, 12/12/2026 |
+
+## Demo (regrabado el 12/12/2026 ~15:25 ART)
+
+La demo corre con `MCP_MODE=fixture` porque el simulador cierra a las 17:00. `scripts/record-demo.ts` corrió en vivo los pedidos de `src/recommender/demo-requests.ts` y regrabó acá todo lo que usan. Los pedidos son "Tengo $1.000.000 para 30 días", "Tengo 500 mil para 60 días" y "Tengo 2 millones para 30 días", todos con perfil moderado. Las respuestas del Recomendador quedaron en `fixtures/demo/<slug>.json`.
+
+Esa corrida pisó las cotizaciones de AL30 y AL30D, la curva, las tasas de caución a 30 y 60 días y las simulaciones y validaciones de T15E7 y S16F7 de la tabla de arriba. También sumó las de $2.000.000 y las de `validate_order` de AL30 por monto.
+
+`test/recommender/demo-fixtures.test.ts` verifica que el modo fixture devuelva las mismas opciones que en vivo. Los tests de cada opción usan la copia congelada de las 14:49 en `test/fixtures/mcp/`.
+
+Para regrabar, con el simulador abierto:
+
+```
+MCP_TOKEN_FILE=<token> npx tsx scripts/record-demo.ts
+```

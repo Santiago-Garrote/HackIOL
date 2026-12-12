@@ -87,6 +87,8 @@ export interface RecommendRequest {
   /** Lo que escribe el usuario: "Tengo $1.000.000 para 30 días". */
   text: string;
   profile: Profile;
+  /** Traza de donde viene el pedido (por ejemplo, el stress test que lo motivó). La nueva traza la enlaza (#87). */
+  fromTraceId?: string;
 }
 
 export interface RecommendResponse {

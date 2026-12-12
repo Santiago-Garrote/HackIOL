@@ -37,7 +37,8 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   if (!parsed.ok) throw new HttpError(422, parsed.question);
   const { intent } = parsed;
 
-  const trace = startTrace("recommend");
+  // Si el pedido viene de otra traza (por ejemplo, un stress test), la nueva la enlaza (#87).
+  const trace = startTrace("recommend", req.fromTraceId ? [req.fromTraceId] : []);
   const traceId = trace.id;
   const asOf = now();
   addStep(traceId, "trigger", `"${req.text}" · perfil ${req.profile}`, { text: req.text, profile: req.profile, intent });

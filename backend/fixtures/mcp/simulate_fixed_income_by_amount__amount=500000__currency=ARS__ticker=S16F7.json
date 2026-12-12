@@ -1,1 +1,46 @@
-{"ticker":"S16F7","instrument_type":"BILL","payment_currency":"ARS","applied_exchange_rate":1,"price_source":"MARKET","settlement_date":"2026-12-14T00:00:00-03:00","maturity_date":"2027-02-16T00:00:00","calculation_date":"2026-12-12T14:51:45.652733-03:00","amount_invested":499999.74960000004,"amount_invested_ars":499999.74960000004,"clean_price_per100":101.14,"dirty_price_per100":101.14,"nominals":494364,"tir":0.2837177898199421,"tem":0.02103147460200261,"annual_nominal_rate":0,"macaulay_duration":0,"modified_duration":0.13658957377074185,"duration":0.17534246575342466,"parity":1.0011808434796718,"current_yield":0,"accrued_interest":1.020710352868,"technical_value":101.020710352868,"residual_value":100,"total_to_collect":522383.08627265197,"total_interest":28019.086272651926,"total_amortization":494364.00000000006,"gain":22383.33667265193,"gain_pct":0.0447666957644651,"next_payment":{"date":"2027-02-16T00:00:00","amount":522383.08627265197},"cash_flows":[{"period_number":1,"date":"2027-02-16T00:00:00","opening_balance":494364.00000000006,"interest":28019.086272651926,"amortization":494364.00000000006,"cash_flow":522383.08627265197,"residual_balance":0}]}
+{
+  "ticker": "S16F7",
+  "instrument_type": "BILL",
+  "payment_currency": "ARS",
+  "applied_exchange_rate": 1,
+  "price_source": "MARKET",
+  "settlement_date": "2026-12-14T00:00:00-03:00",
+  "maturity_date": "2027-02-16T00:00:00",
+  "calculation_date": "2026-12-12T15:17:23.719240-03:00",
+  "amount_invested": 499999.06100000005,
+  "amount_invested_ars": 499999.06100000005,
+  "clean_price_per100": 101.11,
+  "dirty_price_per100": 101.11,
+  "nominals": 494510,
+  "tir": 0.2858915549481553,
+  "tem": 0.02117544198627086,
+  "annual_nominal_rate": 0,
+  "macaulay_duration": 0,
+  "modified_duration": 0.136358672765756,
+  "duration": 0.17534246575342466,
+  "parity": 1.0008838746710462,
+  "current_yield": 0,
+  "accrued_interest": 1.020710352868,
+  "technical_value": 101.020710352868,
+  "residual_value": 100,
+  "total_to_collect": 522537.361119922,
+  "total_interest": 28027.36111992197,
+  "total_amortization": 494510.00000000006,
+  "gain": 22538.300119921973,
+  "gain_pct": 0.045076684893858174,
+  "next_payment": {
+    "date": "2027-02-16T00:00:00",
+    "amount": 522537.361119922
+  },
+  "cash_flows": [
+    {
+      "period_number": 1,
+      "date": "2027-02-16T00:00:00",
+      "opening_balance": 494510.00000000006,
+      "interest": 28027.36111992197,
+      "amortization": 494510.00000000006,
+      "cash_flow": 522537.361119922,
+      "residual_balance": 0
+    }
+  ]
+}

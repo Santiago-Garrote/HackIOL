@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
+import { unitFixtures } from "../unit-fixtures.js";
 import type { McpClient } from "../../src/mcp/types.js";
 import { buildLecapOption, pickLecap, type CurvePoint } from "../../src/recommender/options/lecap.js";
 import { getTrace, startTrace } from "../../src/traces/store.js";
 
-const mcp = new FixtureMcpClient();
+const mcp = unitFixtures();
 const ars = (amount: number) => ({ currency: "ARS" as const, amount });
 
 describe("buildLecapOption", () => {

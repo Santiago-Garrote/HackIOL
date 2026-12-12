@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RecommendResponse } from "../../src/contracts.js";
 import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
+import { unitFixtures } from "../unit-fixtures.js";
 import type { McpClient } from "../../src/mcp/types.js";
 import { buildCaucionOption } from "../../src/recommender/options/caucion.js";
 import { getTrace, startTrace } from "../../src/traces/store.js";
@@ -12,7 +13,7 @@ const ars = (amount: number, termDays: number): Intent => ({ amount: { currency:
 /** Lee de los fixtures y falla si alguien intenta ejecutar algo. */
 class GuardedClient implements McpClient {
   calls: string[] = [];
-  constructor(private readonly inner: McpClient = new FixtureMcpClient()) {}
+  constructor(private readonly inner: McpClient = unitFixtures()) {}
   async callTool<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {
     if (name.startsWith("place_") || name === "accept_ddjj") throw new Error(`El Recomendador no puede llamar a ${name}`);
     this.calls.push(name);
@@ -54,7 +55,7 @@ describe("buildCaucionOption", () => {
     const withFees: McpClient = {
       async callTool<T>(name: string, args?: Record<string, unknown>) {
         if (name === "validate_caucion") return { valid: true, validation_id: "x", fees: 120 } as T;
-        return new FixtureMcpClient().callTool<T>(name, args);
+        return unitFixtures().callTool<T>(name, args);
       },
     };
     const option = await buildCaucionOption(ars(1_000_000, 1), withFees, "t");
@@ -87,7 +88,7 @@ describe("buildCaucionOption", () => {
         if (name === "validate_caucion") {
           return { valid: false, error: "El Monto mín. permitido para este plazo es: AR$100,000.00." } as T;
         }
-        return new FixtureMcpClient().callTool<T>(name, args);
+        return unitFixtures().callTool<T>(name, args);
       },
     };
     expect(await buildCaucionOption(ars(1_000_000, 30), rejecting, "t")).toBeNull();

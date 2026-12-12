@@ -8,6 +8,7 @@ export function recommendRoutes({ mcp }: RouteDeps) {
   return new Hono().post("/recommend", async (c) => {
     const body = await readJson(c);
     const req: RecommendRequest = { text: requireString(body, "text"), profile: requireProfile(body) };
+    if (typeof body.fromTraceId === "string" && body.fromTraceId.trim()) req.fromTraceId = body.fromTraceId;
     return c.json(await recommend(req, mcp));
   });
 }
