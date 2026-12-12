@@ -31,7 +31,7 @@ export function StepDetail({ detail }: { detail: unknown }) {
         </p>
       )}
       {reasoning && (
-        <ol className="flex list-decimal flex-col gap-1 rounded-xl bg-canvas py-3 pr-3 pl-8 text-sm text-ink marker:font-semibold marker:text-primary">
+        <ol className="flex list-decimal flex-col gap-1 rounded-lg bg-canvas py-3 pr-3 pl-8 text-sm text-ink marker:font-semibold marker:text-primary">
           {reasoning.steps.map((s, i) => (
             <li key={i}>{s}</li>
           ))}
@@ -43,7 +43,7 @@ export function StepDetail({ detail }: { detail: unknown }) {
         <summary className="cursor-pointer rounded font-semibold text-primary select-none hover:underline focus-visible:outline-2 focus-visible:outline-primary">
           Ver datos técnicos
         </summary>
-        <pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-canvas p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink">
+        <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-canvas p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink">
           {JSON.stringify(detail, null, 2)}
         </pre>
       </details>
@@ -65,7 +65,7 @@ function AlternativesList({ detail }: { detail: AlternativesDetail }) {
         return (
           <li
             key={`${o.label}-${i}`}
-            className={`rounded-xl border px-3 py-2 ${chosen ? "border-gain/40 bg-gain-soft/50" : "border-line bg-canvas"}`}
+            className={`rounded-lg border px-3 py-2 ${chosen ? "border-gain/40 bg-gain-soft/50" : "border-line bg-canvas"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="text-sm font-semibold text-navy">{o.label}</p>
@@ -84,7 +84,7 @@ function AlternativesList({ detail }: { detail: AlternativesDetail }) {
 
 function ConfirmationFacts({ detail }: { detail: ConfirmationDetail }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-canvas px-3 py-2 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-canvas px-3 py-2 text-sm">
       {detail.what && (
         <>
           <dt className="font-semibold text-muted">Qué</dt>

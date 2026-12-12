@@ -13,7 +13,7 @@ const BODY = "Te mostramos datos de IOL para que decidas vos; nada se ejecuta si
 export function Disclaimer({ className = "", variant = "inline" }: { className?: string; variant?: DisclaimerVariant }) {
   if (variant === "box") {
     return (
-      <div role="note" className={`rounded-xl border border-warn/25 bg-warn-soft px-4 py-3 text-sm leading-relaxed text-ink ${className}`}>
+      <div role="note" className={`rounded-lg border border-warn/25 bg-warn-soft px-4 py-3 text-sm leading-relaxed text-ink ${className}`}>
         <p>
           <strong className="font-semibold text-warn">{LEAD}</strong> {BODY}
         </p>
