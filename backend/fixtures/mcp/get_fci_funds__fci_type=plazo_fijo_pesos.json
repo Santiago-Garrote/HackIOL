@@ -1,0 +1,28 @@
+{
+  "result": [
+    {
+      "description": "Premier Renta Corto Plazo En Pesos",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "PRCPPEB",
+      "market": "BCBA",
+      "currency": "ARS",
+      "operable": true
+    },
+    {
+      "description": "Adcap Ahorro Pesos Fondo De Dinero",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "ADRDOLA",
+      "market": "BCBA",
+      "currency": "ARS",
+      "operable": true
+    },
+    {
+      "description": "FCI MABRA BAVSA PESOS PLUS",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "BAVPESA",
+      "market": "BCBA",
+      "currency": "ARS",
+      "operable": true
+    }
+  ]
+}

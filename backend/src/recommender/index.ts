@@ -4,6 +4,7 @@ import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
 import { buildCaucionOption } from "./options/caucion.js";
+import { buildFciOption } from "./options/fci.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
@@ -17,6 +18,7 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: buildFciOption },
 ];
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;

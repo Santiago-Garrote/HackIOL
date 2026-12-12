@@ -41,14 +41,54 @@
           "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
           "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
         ],
-        "explanation": "Le prestás tus $1.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $1.016.520,55 (ganás $16.520,55), antes de impuestos; IOL no informó comisiones al validarla. Es la que más te deja de las 3 que comparamos, antes de impuestos.",
+        "explanation": "Le prestás tus $1.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $1.016.520,55 (ganás $16.520,55), antes de impuestos; IOL no informó comisiones al validarla. Es la que más te deja de las 4 que comparamos, antes de impuestos.",
         "order": {
           "type": "caucion",
           "currency": "ARS",
           "amount": 1000000,
           "termDays": 30
         },
-        "traceId": "trace-6a931ffd"
+        "traceId": "trace-6528141d"
+      },
+      {
+        "id": "opt-fci",
+        "kind": "fci",
+        "instrument": "PRCPPEB",
+        "title": "FCI money market Premier Renta Corto Plazo En Pesos",
+        "amount": {
+          "currency": "ARS",
+          "amount": 1000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1015307.32
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 15307.32
+        },
+        "tna": 0.186239,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Liquidez inmediata: podés rescatar cuando quieras, pero la tasa no es fija y cambia día a día.",
+          "El rendimiento pasado no asegura el futuro: la TNA sale de los últimos 29 días de la cuotaparte.",
+          "El resultado es antes de impuestos."
+        ],
+        "explanation": "Suscribís $1.000.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 30 días tendrías $1.015.307,32 (ganás $15.307,32), antes de impuestos. Te deja $1.213 menos que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "PRCPPEB",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1000000,
+          "settlementTerm": "t0"
+        },
+        "traceId": "trace-6528141d"
       },
       {
         "id": "opt-lecap-t15e7",
@@ -88,7 +128,7 @@
           "amount": 1000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-6a931ffd"
+        "traceId": "trace-6528141d"
       },
       {
         "id": "opt-mep",
@@ -129,11 +169,11 @@
           "amount": 1000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-6a931ffd"
+        "traceId": "trace-6528141d"
       }
     ],
     "mep": 1639.45,
-    "asOf": "2026-12-12T18:17:22.698Z",
-    "traceId": "trace-6a931ffd"
+    "asOf": "2026-12-12T18:48:08.913Z",
+    "traceId": "trace-6528141d"
   }
 }
