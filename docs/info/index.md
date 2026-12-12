@@ -19,4 +19,4 @@ Build something with AI on top of the **IOL MCP** (or the IOL API).
 | [Simulator](simulator.md) | How the trading simulator works and team account setup |
 | [Ideas](ideas.md) | Suggested starting points from the slides and event site |
 | [IOL MCP](mcp.md) | Connection, access modes and the full tool reference |
-| [Checklist](checklist.md) | Our to-do list for the day |
+| [Checklist](checklist.md) | Day setup steps; the work itself is on the project board |

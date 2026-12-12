@@ -15,7 +15,7 @@ Read the relevant file when a task needs it. Don't guess.
 | Competition rules, do/don't | `docs/info/rules.md` |
 | Scoring weights, how to submit | `docs/info/judging.md` |
 | Project ideas | `docs/info/ideas.md` |
-| Team to-do list | `docs/info/checklist.md` |
+| Team work: milestones, epics, stories and blockers | GitHub project board: https://github.com/users/Santiago-Garrote/projects/4 (day setup steps in `docs/info/checklist.md`) |
 | Overview of all competition info | `docs/info/index.md` |
 
 ## Rules for working here
