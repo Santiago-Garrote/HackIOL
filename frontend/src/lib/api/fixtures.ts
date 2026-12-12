@@ -84,6 +84,51 @@ export function mockOptions(amount: number, termDays: number, traceId: string): 
   ];
 }
 
+/** Acciones que el mock reconoce en el texto ("compralo en GGAL", "comprá YPF"). */
+export const MOCK_STOCKS = {
+  GGAL: "Grupo Financiero Galicia",
+  YPF: "YPF",
+  BMA: "Banco Macro",
+  PAMP: "Pampa Energía",
+} as const;
+
+export type MockStock = keyof typeof MOCK_STOCKS;
+
+/** La primera acción conocida que nombra el texto, sin importar mayúsculas. */
+export function findMockStock(text: string): MockStock | undefined {
+  const words = text.toUpperCase().split(/[^A-Z0-9]+/);
+  return (Object.keys(MOCK_STOCKS) as MockStock[]).find((symbol) => words.includes(symbol));
+}
+
+/**
+ * Compra de una acción del panel líder. No tiene rendimiento conocido: el resultado
+ * neto que se muestra es solo la comisión, porque el precio al final del plazo no se sabe.
+ */
+export function mockEquityOption(symbol: MockStock, amount: number, termDays: number, traceId: string): Option {
+  const fees = amount * 0.006;
+  const name = MOCK_STOCKS[symbol];
+  return {
+    id: `opt-accion-${symbol.toLowerCase()}`,
+    kind: "accion",
+    instrument: symbol,
+    title: `Comprar acciones de ${name}`,
+    amount: { currency: "ARS", amount },
+    termDays,
+    finalAmount: { currency: "ARS", amount: amount - fees },
+    netResult: { currency: "ARS", amount: -fees },
+    fees: { currency: "ARS", amount: fees },
+    riskLevel: "alto",
+    risks: [
+      "El precio de una acción puede caer mucho en pocos días: en las PASO 2019 GGAL perdió 47% en un día.",
+      "No hay rendimiento asegurado: al final del plazo podés tener menos plata que hoy.",
+      "Si necesitás la plata en una mala semana, vas a tener que vender en pérdida.",
+    ],
+    explanation: `Comprás acciones de ${name} en BYMA. El monto final que ves es sin contar la suba o la baja del precio, que no se puede saber: solo descuenta la comisión.`,
+    order: { type: "order", symbol, market: "BCBA", side: "buy", amount, settlementTerm: "t1" },
+    traceId,
+  };
+}
+
 export const MOCK_ANALOG_PASO: CrisisAnalog = {
   id: "paso-2019",
   name: "PASO 2019",

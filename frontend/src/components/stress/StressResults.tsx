@@ -3,6 +3,7 @@ import type { CrisisAnalog, StressResponse } from "@/lib/contracts";
 import { formatARS, formatChange, formatMoney } from "@/lib/format";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Card, Delta } from "@/components/ui";
+import { TraceDisclosure } from "@/components/trace/TraceDisclosure";
 import { ImpactBreakdown } from "./ImpactBreakdown";
 
 /** "2019-08-12" → "12/08/2019" sin pasar por Date (evita correrse un día por la zona horaria). */
@@ -31,13 +32,16 @@ export function StressResults({ result }: { result: StressResponse }) {
         <Disclaimer />
       </div>
 
+      <TraceDisclosure traceId={result.traceId} />
+
+      {/* Lleva el id de esta traza: la recomendación queda enlazada a este stress test (#87). */}
       <Link
-        href="/recomendador"
+        href={`/recomendador?desde=${encodeURIComponent(result.traceId)}`}
         className="group flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-navy px-6 py-5 text-white transition-colors hover:bg-ink"
       >
         <span className="text-lg font-semibold">¿Querés proteger tu plata?</span>
         <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-navy transition-colors group-hover:bg-primary-soft">
-          Ver opciones <span aria-hidden>→</span>
+          Ver opciones para cubrirme <span aria-hidden>→</span>
         </span>
       </Link>
     </div>
