@@ -1,0 +1,63 @@
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+/** Componentes visuales base. Usalos en vez de repetir clases. */
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-sm ${className}`}>{children}</div>;
+}
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary: "bg-primary text-white hover:bg-primary-dark disabled:bg-primary/50",
+  secondary: "border border-line bg-surface text-ink hover:bg-canvas disabled:text-muted",
+  ghost: "text-primary hover:bg-primary-soft",
+  danger: "bg-loss text-white hover:bg-loss/90",
+};
+
+export function Button({
+  variant = "primary",
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+type Tone = "neutral" | "gain" | "loss" | "warn" | "info";
+
+const TONES: Record<Tone, string> = {
+  neutral: "bg-canvas text-muted",
+  gain: "bg-gain-soft text-gain",
+  loss: "bg-loss-soft text-loss",
+  warn: "bg-warn-soft text-warn",
+  info: "bg-primary-soft text-primary-dark",
+};
+
+export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONES[tone]}`}>{children}</span>;
+}
+
+/** Número con signo y color: el signo siempre se ve, el color acompaña. */
+export function Delta({ value, children }: { value: number; children: ReactNode }) {
+  const tone = value > 0 ? "text-gain" : value < 0 ? "text-loss" : "text-muted";
+  return <span className={`tabular font-semibold ${tone}`}>{children}</span>;
+}
+
+export function Spinner({ label = "Cargando…" }: { label?: string }) {
+  return (
+    <span role="status" className="inline-flex items-center gap-2 text-sm text-muted">
+      <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+export function ErrorNote({ error }: { error: unknown }) {
+  const message = error instanceof Error ? error.message : String(error);
+  return <p className="rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">Algo salió mal: {message}</p>;
+}
