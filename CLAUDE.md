@@ -40,6 +40,6 @@ main
 - **Blocked stories:** if a story is marked blocked, don't start it until its blocker is merged into the epic or milestone branch it needs.
 - **Releases:** merging a milestone into `main` triggers CI to build the Podman images and push them to GHCR, tagged with the milestone (`m0`, `m1`…).
 - **Containers:** Podman only, never Docker. Images are built from `Containerfile`s; run them locally with `podman-compose`.
-- **Infrastructure:** everything is managed through Terraform; never create or change infrastructure by hand in a provider's console. The main flow deploys frontend and backend to Vercel (`vercel` provider). The Podman images are the alternative flow, ready for a container provider (Azure Container Apps, `azurerm` provider). Keep the backend stateless so both flows work.
+- **Infrastructure:** everything runs as Podman images on Azure Container Apps (Azure for Students subscription, `azurerm` Terraform provider, state in an Azure Storage account). Everything is managed through Terraform; never create or change infrastructure by hand in the Azure portal. Keep state (IOL token, traces) in Azure storage, never on the container.
 - **Environment:** run `nix develop` for the shared dev shell.
 - **Secrets:** `.env.example` is the template. Real values live encrypted in `secrets.enc.yaml` (sops + age, team keys in `.sops.yaml`). `nix run .#secrets` decrypts them into a local `.env`. Never commit `.env` or a private age key, and never print secret values.
