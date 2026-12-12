@@ -1,0 +1,200 @@
+{
+  "request": {
+    "text": "Tengo $1.000.000 para 30 días",
+    "profile": "moderado"
+  },
+  "response": {
+    "intent": {
+      "amount": {
+        "currency": "ARS",
+        "amount": 1000000
+      },
+      "termDays": 30
+    },
+    "options": [
+      {
+        "id": "opt-caucion",
+        "kind": "caucion",
+        "instrument": "Caución 30 días",
+        "title": "Caución colocadora a 30 días",
+        "amount": {
+          "currency": "ARS",
+          "amount": 1000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1016520.55
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 16520.55
+        },
+        "tna": 0.201,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "La plata queda inmovilizada hasta el 11/01/2027: no la podés retirar antes.",
+          "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
+          "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
+        ],
+        "explanation": "Le prestás tus $1.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $1.016.520,55 (ganás $16.520,55), antes de impuestos; IOL no informó comisiones al validarla. Liquidez: la plata queda inmovilizada hasta el vencimiento; no le restamos nada por eso, pero no la podés usar antes. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 4 que comparamos, antes de impuestos.",
+        "order": {
+          "type": "caucion",
+          "currency": "ARS",
+          "amount": 1000000,
+          "termDays": 30
+        },
+        "traceId": "trace-7a0e8827"
+      },
+      {
+        "id": "opt-fci",
+        "kind": "fci",
+        "instrument": "PRCPPEB",
+        "title": "FCI money market Premier Renta Corto Plazo En Pesos",
+        "amount": {
+          "currency": "ARS",
+          "amount": 1000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1015307.32
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 15307.32
+        },
+        "tna": 0.186239,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Liquidez inmediata: podés rescatar cuando quieras, pero la tasa no es fija y cambia día a día.",
+          "El rendimiento pasado no asegura el futuro: la TNA sale de los últimos 29 días de la cuotaparte.",
+          "El resultado es antes de impuestos."
+        ],
+        "explanation": "Suscribís $1.000.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 30 días tendrías $1.015.307,32 (ganás $15.307,32), antes de impuestos. Liquidez: la podés rescatar antes; el rescate tarda lo que diga el reglamento del fondo y el valor de la cuota puede moverse. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $1.213 menos que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "PRCPPEB",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1000000,
+          "settlementTerm": "t0"
+        },
+        "traceId": "trace-7a0e8827"
+      },
+      {
+        "id": "opt-lecap-t15e7",
+        "kind": "lecap",
+        "instrument": "T15E7",
+        "title": "BONCAP que vence el 15/01/2027",
+        "amount": {
+          "currency": "ARS",
+          "amount": 1000000
+        },
+        "termDays": 32,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1012609.86
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 12609.86
+        },
+        "tna": 0.20780117837247936,
+        "fees": {
+          "currency": "ARS",
+          "amount": 4975.12
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
+          "Riesgo soberano en pesos: depende de que el Tesoro pague, y si la inflación supera la tasa perdés poder de compra.",
+          "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.",
+          "Liquidación t1: la plata queda 1 día sin rendir antes de invertirse."
+        ],
+        "explanation": "Comprás la BONCAP T15E7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (15/01/2027, en 32 días), por tus $1.000.000 cobrás $1.013.161: ganás $13.161, neto de una comisión estimada de $4.975 y antes de impuestos. La letra rinde una TNA de 20,8% antes de la comisión. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($550,68, a 20,1% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $1.012.609,86 (ganás $12.609,86). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $3.911 menos que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "T15E7",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-7a0e8827"
+      },
+      {
+        "id": "opt-mep",
+        "kind": "mep",
+        "instrument": "AL30 → AL30D",
+        "title": "Pasar a dólar MEP",
+        "amount": {
+          "currency": "ARS",
+          "amount": 1000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 602.37
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 602.37
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 9940.4
+        },
+        "riskLevel": "medio",
+        "risks": [
+          "Parking de 1 día: entre comprar el AL30 y vender el AL30D tenés que esperar un día hábil, y en ese día el precio de los bonos puede moverse.",
+          "Si el dólar MEP baja de $1.659,14, te hubiera convenido quedarte en pesos.",
+          "Para operar dólar MEP IOL pide firmar una declaración jurada (DDJJ). Sin firmarla no puede calcular el costo exacto.",
+          "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de AL30 y AL30D. El costo exacto se confirma después de firmar la DDJJ."
+        ],
+        "explanation": "Comprás 1.181 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $1.000.000,00 te quedan US$602,71, neto de comisiones y antes de impuestos: un dólar de $1.659,14. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. Por el parking de 1 día del MEP tus pesos quedan 1 día sin rendir: lo que dejás de ganar ese día ($550,68, a 20,1% de TNA, la de la caución de IOL, US$0,34 al MEP de hoy) ya está restado. Con eso te quedan US$602,37 y te conviene si el dólar MEP supera los $1.660,08. Liquidez: una vez que tenés los dólares, los podés usar o vender cuando quieras; no le restamos nada por eso. Riesgo medio: el resultado puede salir distinto del calculado; no lo descontamos del número, pero para un perfil conservador pesa en contra al desempatar. En pesos lo comparamos con el dólar MEP de hoy ($1.639): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.660. Te deja $28.965 menos que la caución, antes de impuestos.",
+        "breakevenMep": 1660.08,
+        "order": {
+          "type": "order",
+          "symbol": "AL30",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-7a0e8827"
+      }
+    ],
+    "mep": 1639.45,
+    "asOf": "2026-12-12T18:53:26.245Z",
+    "traceId": "trace-7a0e8827",
+    "groups": {
+      "conservador": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-t15e7",
+        "opt-mep"
+      ],
+      "moderado": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-t15e7",
+        "opt-mep"
+      ],
+      "agresivo": [
+        "opt-caucion",
+        "opt-fci",
+        "opt-lecap-t15e7",
+        "opt-mep"
+      ]
+    }
+  }
+}

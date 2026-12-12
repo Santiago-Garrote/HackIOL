@@ -83,6 +83,8 @@ export interface RecommendRequest {
   /** Lo que escribe el usuario: "Tengo $1.000.000 para 30 días". */
   text: string;
   profile: Profile;
+  /** Traza de donde viene el pedido (por ejemplo, el stress test que lo motivó). La nueva traza la enlaza (#87). */
+  fromTraceId?: string;
 }
 
 export interface RecommendResponse {
@@ -92,6 +94,8 @@ export interface RecommendResponse {
   mep: number;
   asOf: string;
   traceId: string;
+  /** Ids de `options` que le sirven a cada perfil, en orden de ranking. Opcional: el frontend puede usarlo para agrupar. */
+  groups?: Record<Profile, string[]>;
 }
 
 // ---------- Stress test ----------
