@@ -43,6 +43,74 @@ function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.map(String) : [];
 }
 
+/** Algunas tools vienen envueltas en `{ result: ... }` y otras no. */
+function unwrap<T>(res: unknown): T {
+  if (res && typeof res === "object" && !Array.isArray(res) && "result" in res) return (res as { result: T }).result;
+  return res as T;
+}
+
+interface IolQuote {
+  trade?: {
+    lot_price?: { value?: number };
+    variation?: number;
+    timestamp?: string;
+    units_per_lot?: number;
+  };
+  units_per_lot?: number;
+  unit_price?: number;
+}
+
+/** Último precio por unidad de una cotización de `get_asset_quote` (lote ÷ unidades por lote). */
+export function quoteFromIol(symbol: string, raw: unknown) {
+  const q = unwrap<IolQuote>(raw) ?? {};
+  const lot = q.trade?.lot_price?.value;
+  const units = q.trade?.units_per_lot ?? q.units_per_lot ?? 1;
+  const price = Number.isFinite(q.unit_price) ? (q.unit_price as number) : typeof lot === "number" ? lot / (units || 1) : NaN;
+  if (!Number.isFinite(price) || price <= 0) return undefined;
+  return {
+    symbol,
+    price,
+    /** Variación del día en %, como la informa IOL (0.83 = +0,83 %). */
+    variationPct: typeof q.trade?.variation === "number" ? q.trade.variation : null,
+    time: q.trade?.timestamp ?? null,
+  };
+}
+
+type GuardType = "stop_loss" | "take_profit" | "alarm";
+
+/** SL/TP/alarma de `get_stop_loss_and_take_profit`, tolerante a nombres de campo. */
+export function guardFromIol(raw: Record<string, unknown>) {
+  const pick = (...keys: string[]) => keys.map((k) => raw[k]).find((v) => v !== undefined && v !== null);
+  const asset = pick("asset", "symbol", "ticker");
+  const symbol = typeof asset === "object" && asset ? String((asset as { symbol?: unknown }).symbol ?? "") : String(asset ?? "");
+  const t = String(pick("type", "alert_type", "kind") ?? "").toLowerCase();
+  const type: GuardType = t.includes("stop") ? "stop_loss" : t.includes("take") || t.includes("profit") ? "take_profit" : "alarm";
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+  const condition = String(pick("condition") ?? "price").toLowerCase();
+  return {
+    id: String(pick("id", "alert_id") ?? ""),
+    symbol,
+    type,
+    condition: condition === "percent" ? ("percent" as const) : ("price" as const),
+    triggerPrice: num(pick("trigger_price", "triggerPrice", "price")),
+    referencePrice: num(pick("reference_price", "referencePrice")),
+    quantity: num(pick("quantity")),
+    enabled: pick("enabled", "active") !== false,
+  };
+}
+
+function guardList(raw: unknown): Record<string, unknown>[] {
+  const v = unwrap<unknown>(raw);
+  if (Array.isArray(v)) return v as Record<string, unknown>[];
+  if (v && typeof v === "object") {
+    for (const key of ["alerts", "items", "stop_loss_and_take_profit", "stop_losses", "data"]) {
+      const list = (v as Record<string, unknown>)[key];
+      if (Array.isArray(list)) return list as Record<string, unknown>[];
+    }
+  }
+  return [];
+}
+
 export function modulesRoutes(deps: RouteDeps) {
   return new Hono()
     .get("/portfolio", async (c) => {
@@ -56,6 +124,31 @@ export function modulesRoutes(deps: RouteDeps) {
         averageEntryPrice: p.average_entry_lot_price / (p.asset.units_per_lot || 1),
       }));
       return c.json({ positions, asOf: new Date().toISOString() });
+    })
+
+    .get("/quotes", async (c) => {
+      const symbols = [...new Set((c.req.query("symbols") ?? "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean))];
+      if (!symbols.length) throw new HttpError(400, 'Falta "symbols" (ej. ?symbols=GGAL,YPFD)');
+      if (symbols.length > 30) throw new HttpError(400, "Pedí hasta 30 símbolos por vez");
+      const results = await Promise.all(
+        symbols.map(async (symbol) => {
+          try {
+            return quoteFromIol(symbol, await deps.mcp.callTool("get_asset_quote", { symbol, market: "BCBA", term: "t1" }));
+          } catch {
+            return undefined;
+          }
+        }),
+      );
+      const quotes = results.filter((q): q is NonNullable<typeof q> => !!q);
+      if (!quotes.length) throw new HttpError(502, `IOL no devolvió cotización para ${symbols.join(", ")}`);
+      const missing = symbols.filter((s) => !quotes.some((q) => q.symbol === s));
+      return c.json({ quotes, missing, asOf: new Date().toISOString() });
+    })
+
+    .get("/modules/guards", async (c) => {
+      const raw = await mcp<unknown>(deps, "get_stop_loss_and_take_profit");
+      const guards = guardList(raw).map(guardFromIol).filter((g) => g.symbol);
+      return c.json({ guards, asOf: new Date().toISOString() });
     })
 
     .get("/modules/collections", async (c) => {

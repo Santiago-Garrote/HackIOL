@@ -7,7 +7,7 @@
  * AL30 y AL29D pagan el 9 de enero (pasa al lunes 11 por fin de semana), las letras
  * pagan al vencimiento. Los montos de bonos en dólares están pasados a pesos al MEP.
  */
-import type { CorporateEvent, Position, PutQuote } from "@/lib/modules/types";
+import type { CorporateEvent, IolGuard, Position, PutQuote } from "@/lib/modules/types";
 import { MOCK_MEP } from "./fixtures";
 
 export const MOCK_TODAY = "2026-12-12";
@@ -24,6 +24,11 @@ export const MOCK_POSITIONS: Position[] = [
 ];
 
 const PROSPECTO = "prospecto (estimado al MEP de hoy)";
+
+/** SL/TP ya armados en IOL, en modo mock (misma forma que `GET /modules/guards`). */
+export const MOCK_GUARDS: IolGuard[] = [
+  { id: "mock-1", symbol: "GGAL", type: "stop_loss", condition: "price", triggerPrice: 4460, referencePrice: 4958.02, quantity: 100, enabled: true },
+];
 
 export const MOCK_EVENTS: CorporateEvent[] = [
   // AL30: amortiza 8 % del valor original por semestre; cupón 0,75 % anual sobre el 64 % que queda.
