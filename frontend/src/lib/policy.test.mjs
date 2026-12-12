@@ -41,3 +41,10 @@ test("agresivo opera todo, pero en opciones solo compra puts", () => {
   assert.equal(checkPolicy("agresivo", option("opcion", { ...put, symbol: "GFGC6500AB" })).allowed, false);
   assert.equal(checkPolicy("moderado", option("opcion", put)).allowed, false);
 });
+
+test("vender una acción que ya tenés (stop-loss, #94) pasa con cualquier perfil", () => {
+  const sell = { type: "order", symbol: "GGAL", market: "BCBA", side: "sell", quantity: 100, settlementTerm: "t1" };
+  for (const profile of ["conservador", "moderado", "agresivo"]) {
+    assert.deepEqual(checkPolicy(profile, option("accion", sell)), { allowed: true }, profile);
+  }
+});

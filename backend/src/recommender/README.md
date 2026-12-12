@@ -11,7 +11,12 @@ Del texto del usuario ("Tengo $1.000.000 para 30 días") a una lista rankeada de
 export async function recommend(req: RecommendRequest, mcp: McpClient): Promise<RecommendResponse>
 ```
 
-Hoy devuelve el mock (`mockRecommend`). Reemplazá su cuerpo; no toques la ruta.
+Hace `parseIntent` → caución, LECAP y MEP en paralelo → `rankOptions`, con `getMepRate` para el `mep` de la respuesta.
+
+- Si el texto no alcanza, tira `HttpError(422, repregunta)`: la ruta responde `422 { error: "¿Para cuántos días?…" }` y el frontend muestra el texto.
+- Una opción que falla o devuelve `null` no rompe la respuesta; si no queda ninguna, `options: []` con el `traceId`.
+- Si IOL no da el dólar MEP, se descarta la opción MEP y `mep` vale 0.
+- Comisiones: MEP y LECAP usan la misma estimación por punta, `ORDER_FEE_RATE` (0,5%) en `options/fees.ts`. La caución queda en $0 porque `validate_caucion` no informa comisiones.
 
 ## Dónde va cada cosa
 
