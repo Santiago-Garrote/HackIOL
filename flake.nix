@@ -49,6 +49,16 @@
             echo "Wrote $root/.env"
           '');
         };
+
+        # Build images with Podman, push to ACR, terraform apply; prints the public URL.
+        deploy = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "deploy" ''
+            set -euo pipefail
+            export PATH=${pkgs.lib.makeBinPath [ pkgs.terraform pkgs.azure-cli pkgs.podman pkgs.sops pkgs.age pkgs.git ]}:$PATH
+            exec "$(git rev-parse --show-toplevel)/infra/deploy.sh"
+          '');
+        };
       });
     };
 }
