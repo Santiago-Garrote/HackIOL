@@ -39,6 +39,7 @@ export const TRACE_KIND_LABEL: Record<Trace["kind"], string> = {
   recommend: "Recomendación",
   stress: "Stress test",
   execute: "Ejecución",
+  rule: "Regla permanente",
   module: "Auto inversor",
 };
 
@@ -79,6 +80,12 @@ export function missingStepNote(trace: Trace, kind: TraceStepKind): MissingStep 
     return {
       state: "no_aplica",
       note: "El Recomendador no ejecuta nada. Si elegís ejecutar una opción, esto queda en la traza de la operación.",
+    };
+  }
+  if (trace.kind === "rule" && index >= STEP_ORDER.indexOf("confirmation")) {
+    return {
+      state: "no_aplica",
+      note: "La regla solo propone. Si confirmás la operación, eso queda en la traza de la ejecución.",
     };
   }
   if (trace.kind === "module" && index >= STEP_ORDER.indexOf("validation")) {

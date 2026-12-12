@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/", label: "Inicio" },
   { href: "/recomendador", label: "¿Dónde pongo mi plata?" },
   { href: "/stress", label: "¿Y si pasa esto?" },
+  { href: "/reglas", label: "Reglas" },
   { href: "/modulos", label: "Módulos" },
   { href: "/cuenta", label: "Así se ve en IOL" },
 ];
