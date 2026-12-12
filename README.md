@@ -1,4 +1,4 @@
-# HackIOL
+# Blindame (HackIOL)
 
 > **URL: (pendiente)**
 >
@@ -31,14 +31,14 @@ npm run dev
 
 Arranca en modo `MCP_MODE=fixture`: **no necesita cuenta de IOL**. Responde con respuestas reales del simulador grabadas hoy en `backend/fixtures/mcp/`.
 
-Probalo:
+Probalo (en Windows, desde Git Bash; o directamente desde el frontend):
 
 ```sh
 curl http://localhost:8000/health
 curl -X POST http://localhost:8000/recommend -H "Content-Type: application/json" -d '{"text":"tengo $1.000.000 para 30 días","profile":"moderado"}'
 ```
 
-En modo fixture solo hay datos grabados para algunos montos y plazos: $1.000.000 a 30 días trae las tres opciones. Con otros montos o plazos alguna opción puede no aparecer.
+En modo fixture solo hay datos grabados para algunos montos y plazos: $1.000.000 a 30 días ("Tengo $1.000.000 para 30 días", uno de los ejemplos del frontend) trae las tres opciones. Con otros montos o plazos alguna opción puede no aparecer.
 
 ### 2. Frontend (http://localhost:3000)
 
