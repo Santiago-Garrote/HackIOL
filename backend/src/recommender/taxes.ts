@@ -77,7 +77,8 @@ export function applyTaxes(options: readonly Option[], ctx: TaxContext): Option[
   return options.map((option) => {
     const { rule, gain, tax, after } = estimateTax(option, ctx.mep);
     const usd = option.finalAmount.currency === "USD";
-    const before = usd ? `ganás ${ars(gain)} en pesos al dólar MEP de hoy` : `ganás ${ars(gain)}`;
+    const verb = gain < 0 ? "perdés" : "ganás";
+    const before = `${verb} ${ars(Math.abs(gain))}${usd ? " en pesos al dólar MEP de hoy" : ""}`;
     let text: string;
     if (!rule) {
       text = `Impuestos: no estimamos los impuestos de este instrumento; el neto es antes de impuestos (${before}). Consultá a tu contador.`;
@@ -88,7 +89,7 @@ export function applyTaxes(options: readonly Option[], ctx: TaxContext): Option[
     } else {
       text =
         `Impuestos (estimado, consultá a tu contador): para una persona humana residente, ${rule.assumption}. ` +
-        `Antes de impuestos ${before}; después de un impuesto estimado de ${ars(tax)}, ganás ${ars(after)}. ${EXCLUDED}`;
+        `Antes de impuestos ${before}; después de un impuesto estimado de ${ars(tax)}, ${after < 0 ? "perdés" : "ganás"} ${ars(Math.abs(after))}. ${EXCLUDED}`;
     }
     addStep(option.traceId, "reasoning", `Impuestos de ${option.title}: ${ars(gain)} antes, ${ars(after)} después (estimado)`, {
       optionId: option.id,
