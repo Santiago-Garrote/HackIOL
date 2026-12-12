@@ -71,3 +71,25 @@ scripts/smoke-deployed.sh      # checks health, balance, CORS and the frontend o
 - The first apply registers `Microsoft.App` and `Microsoft.ContainerRegistry`.
 - The IOL OAuth token lives in the `token` blob container. Seed it once from your machine: `cd backend && MCP_TOKEN_STORE=azure-blob AZURE_STORAGE_CONNECTION_STRING=<from the portal or terraform> npm run login`.
 - Never create or change Azure resources by hand; change `infra/` and redeploy.
+- `IMAGE_TAG=<tag>` names the images in ACR (default: short commit SHA). `SKIP_BUILD=1 IMAGE_TAG=<tag>` redeploys a tag already in ACR without building (rollback).
+
+### Deploy con un botón
+
+GitHub → **Actions** → **Deploy** → **Run workflow**:
+
+1. **Use workflow from**: the branch to build (`main` = last release).
+2. **image_tag**: empty = short commit SHA (recommended: a new tag always creates a new Container Apps revision). Reusing a tag like `latest` does not roll out new code.
+3. **build**: untick it and set `image_tag` to a tag already in ACR to roll back without building.
+
+It runs the same `nix run .#deploy` (`.github/workflows/deploy.yml`); the URL shows up in the run summary. Two deploys never run at the same time. GHCR's milestone images (`m1`, `m2`…) are not used here: the frontend bakes the backend URL in at build time, so the deploy builds its own images into ACR.
+
+GitHub secrets it needs (Settings → Secrets and variables → Actions; names only, values never go in git):
+
+| Secret | What |
+|--------|------|
+| `AZURE_CLIENT_ID` | App registration (or user-assigned identity) with a federated credential for this repo, subject `repo:<owner>/HackIOL:environment:production`. Needs Contributor on the subscription (Terraform creates resource groups and registers providers) and Storage Blob Data Contributor on the tfstate storage account (`bootstrap.sh` uses `--auth-mode login`). |
+| `AZURE_TENANT_ID` | Tenant of that identity. |
+| `AZURE_SUBSCRIPTION_ID` | The Azure for Students subscription. |
+| `SOPS_AGE_KEY` | Private age key of a CI-only key pair (`AGE-SECRET-KEY-…`). Add its public key to `.sops.yaml` and run `sops updatekeys secrets.enc.yaml` before the first run. |
+
+The job uses the `production` environment, so the OIDC subject is the same whatever branch you deploy.
