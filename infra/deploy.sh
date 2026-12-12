@@ -28,12 +28,16 @@ registry=$(terraform output -raw registry)
 backend_url=$(terraform output -raw backend_url)
 
 tag=$(git -C "$root" rev-parse --short HEAD)
-az acr login -n "${registry%%.*}"
-podman build -t "$registry/hackiol-backend:$tag" -f "$root/backend/Containerfile" "$root/backend"
-podman build -t "$registry/hackiol-frontend:$tag" -f "$root/frontend/Containerfile" \
+# PODMAN overrides the binary, e.g. PODMAN=/run/current-system/sw/bin/podman if the dev-shell one lacks rootless config.
+PODMAN="${PODMAN:-podman}"
+# Podman login with an ACR token (no Docker needed).
+az acr login -n "${registry%%.*}" --expose-token --output tsv --query accessToken |
+  $PODMAN login "$registry" -u 00000000-0000-0000-0000-000000000000 --password-stdin
+$PODMAN build -t "$registry/hackiol-backend:$tag" -f "$root/backend/Containerfile" "$root/backend"
+$PODMAN build -t "$registry/hackiol-frontend:$tag" -f "$root/frontend/Containerfile" \
   --build-arg NEXT_PUBLIC_API_MODE=live --build-arg NEXT_PUBLIC_API_URL="$backend_url" "$root/frontend"
-podman push "$registry/hackiol-backend:$tag"
-podman push "$registry/hackiol-frontend:$tag"
+$PODMAN push "$registry/hackiol-backend:$tag"
+$PODMAN push "$registry/hackiol-frontend:$tag"
 
 TF_VAR_image_tag="$tag" terraform apply -input=false -auto-approve
 echo "Deployed: $(terraform output -raw frontend_url)"
