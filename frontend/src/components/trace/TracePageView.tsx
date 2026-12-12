@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui";
+import { TraceLinks } from "./TraceLinks";
 import { TraceTimeline } from "./TraceTimeline";
 
 /** Pantalla completa de una traza: la línea de tiempo con todos sus pasos. */
@@ -25,6 +26,7 @@ export function TracePageView({ traceId }: { traceId: string }) {
           escondido.
         </p>
       </section>
+      <TraceLinks traceId={traceId} />
       <Card>
         <TraceTimeline traceId={traceId} title="Paso a paso" headingLevel={2} />
       </Card>
