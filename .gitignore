@@ -1,6 +1,14 @@
 # Dotfiles are local-only by default (.envrc, .env, .gh/, .vscode/, ...)
 .*
 !.gitignore
+!.github/
+!.sops.yaml
+!.env.example
+
+# Secrets: never commit these
+.env
+*.agekey
+keys.txt
 
 # Dependencies
 node_modules/
