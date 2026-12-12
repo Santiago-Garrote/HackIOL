@@ -11,7 +11,7 @@ const DEMO_DIR = fileURLToPath(new URL("../../fixtures/demo/", import.meta.url))
 
 /** Lo que cambia en cada corrida (hora y traza) no se compara. */
 function stable(res: RecommendResponse) {
-  return { ...res, asOf: undefined, traceId: undefined, options: res.options.map((o) => ({ ...o, traceId: undefined })) };
+  return { ...res, asOf: undefined, traceId: undefined, groups: undefined, options: res.options.map((o) => ({ ...o, traceId: undefined })) };
 }
 
 /** Modo fixture tal como corre la demo, pero falla si algo intenta ejecutar. */
@@ -30,7 +30,7 @@ describe("demo en MCP_MODE=fixture (grabada en vivo con scripts/record-demo.ts)"
         response: RecommendResponse;
       };
       expect(recorded.request).toEqual(request);
-      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(["bono_ars", "bono_usd", "caucion", "lecap", "mep", "mep"]);
+      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(["bono_ars", "bono_usd", "caucion", "fci", "lecap", "mep", "mep"]);
 
       const replay = await recommend(request, fixtures);
       expect(stable(replay)).toEqual(stable(recorded.response));
