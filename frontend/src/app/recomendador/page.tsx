@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
 import type { Profile, RecommendResponse } from "@/lib/contracts";
 import { useProfile } from "@/components/profile/ProfileProvider";
 import { Button, Card, ErrorNote, Spinner } from "@/components/ui";
 import { IntentForm } from "@/components/recomendador/IntentForm";
 import { RecommendationResults } from "@/components/recomendador/RecommendationResults";
+import { OriginBanner } from "@/components/recomendador/OriginBanner";
 
 type State =
   | { status: "idle" }
@@ -15,8 +17,22 @@ type State =
   | { status: "error"; error: unknown; text: string }
   | { status: "done"; result: RecommendResponse; profile: Profile };
 
-/** Pantalla del Recomendador (#57): de "tengo tanto para tantos días" a un ranking de opciones. */
+/**
+ * Pantalla del Recomendador (#57): de "tengo tanto para tantos días" a un ranking de opciones.
+ * `?desde=<traceId>` dice de qué decisión viene (por ejemplo, un stress test) y la traza
+ * nueva queda enlazada a esa (#87).
+ */
 export default function RecomendadorPage() {
+  // `useSearchParams` necesita un límite de Suspense para no frenar el prerender.
+  return (
+    <Suspense>
+      <Recomendador />
+    </Suspense>
+  );
+}
+
+function Recomendador() {
+  const fromTraceId = useSearchParams().get("desde") ?? undefined;
   const { profile } = useProfile();
   const [text, setText] = useState("");
   const [state, setState] = useState<State>({ status: "idle" });
@@ -27,7 +43,7 @@ export default function RecomendadorPage() {
     const requestId = ++lastRequest.current;
     setState({ status: "loading" });
     try {
-      const result = await api.recommend({ text: query, profile });
+      const result = await api.recommend({ text: query, profile, fromTraceId });
       if (requestId === lastRequest.current) setState({ status: "done", result, profile });
     } catch (error) {
       if (requestId === lastRequest.current) setState({ status: "error", error, text: query });
@@ -43,6 +59,8 @@ export default function RecomendadorPage() {
           Te decimos qué opción te deja más plata al final, ya descontadas las comisiones, y por qué. Vos elegís.
         </p>
       </section>
+
+      {fromTraceId && <OriginBanner traceId={fromTraceId} />}
 
       <Card>
         <IntentForm text={text} onTextChange={setText} onSubmit={recommend} loading={state.status === "loading"} />

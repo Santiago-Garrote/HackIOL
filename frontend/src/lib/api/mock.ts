@@ -48,6 +48,18 @@ function startTrace(kind: Trace["kind"], links: string[] = []): Trace {
 }
 
 /**
+ * Enlaza dos trazas en los dos sentidos: así se puede seguir una decisión desde el
+ * titular hasta la orden ejecutada, y volver (#87).
+ */
+function linkTraces(a: string, b: string) {
+  const ta = traces.get(a);
+  const tb = traces.get(b);
+  if (!ta || !tb || a === b) return;
+  if (!ta.links.includes(b)) ta.links.push(b);
+  if (!tb.links.includes(a)) tb.links.push(a);
+}
+
+/**
  * Agrega un paso. El disparador es uno solo por traza y va primero: si la traza ya
  * tiene uno (por ejemplo, al retomarla después de la DDJJ), el nuevo se ignora.
  */
@@ -105,7 +117,12 @@ function alternativesFor(options: Option[], chosen: Option, profile: Profile, ch
 function startExecutionTrace(req: ExecuteValidateRequest): Trace {
   const previous = req.ddjjAcceptToken ? traces.get(ddjjTraceByAccept.get(req.ddjjAcceptToken) ?? "") : undefined;
   if (previous) return previous;
-  return startTrace("execute", [req.option.traceId]);
+  const trace = startTrace("execute");
+  // La ejecución enlaza a la recomendación y a todo lo que vino antes (el stress test).
+  const origin = traces.get(req.option.traceId);
+  const upstream = (origin?.links ?? []).filter((id) => traces.get(id)?.kind !== "execute");
+  for (const id of [req.option.traceId, ...upstream]) linkTraces(trace.id, id);
+  return trace;
 }
 
 /**
@@ -186,7 +203,14 @@ export const mockApi: Api = {
     await delay();
     const { amount, termDays } = parseIntent(req.text);
     const trace = startTrace("recommend");
-    addStep(trace.id, "trigger", `Pedido del usuario: "${req.text}" (perfil ${req.profile})`);
+    const from = req.fromTraceId ? traces.get(req.fromTraceId) : undefined;
+    if (from) linkTraces(trace.id, from.id);
+    const fromStress = from?.kind === "stress";
+    addStep(
+      trace.id,
+      "trigger",
+      `Pedido del usuario: "${req.text}" (perfil ${req.profile})${fromStress ? ". Viene de un stress test." : ""}`,
+    );
     addStep(trace.id, "data", "Tasas de caución, curva de LECAPs y dólar MEP consultados en IOL", {
       tools: ["get_caucion_rates", "get_yield_curve", "get_asset_quote"],
     });
@@ -199,6 +223,9 @@ export const mockApi: Api = {
     const chosen = options.find((o) => checkPolicy(req.profile, o).allowed) ?? options[0];
     const reasoning: ReasoningDetail = {
       steps: [
+        ...(fromStress
+          ? ["Venís de un stress test: buscamos opciones que te cuiden la plata si se repite esa crisis."]
+          : []),
         `Entendimos ${formatARS(amount)} por ${termDays} días, con perfil ${req.profile}.`,
         ...(stock ? [`Nombraste ${stock}: la sumamos a la comparación, aunque no tiene rendimiento asegurado.`] : []),
         "Para cada opción calculamos cuánta plata te queda al final del plazo, ya descontadas las comisiones.",
