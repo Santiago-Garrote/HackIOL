@@ -1,0 +1,33 @@
+# Frontend (Next.js 16). Build context: frontend/
+# podman build -f frontend/Containerfile frontend/
+# NEXT_PUBLIC_* are inlined by `next build`, so they are build args, not runtime env.
+# The browser calls the backend, so NEXT_PUBLIC_API_URL must be reachable from the host.
+
+FROM docker.io/library/node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+ARG NEXT_PUBLIC_API_MODE=live
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ARG NEXT_PUBLIC_MOCK_ACCESS_MODE=automatic
+ENV NEXT_PUBLIC_API_MODE=$NEXT_PUBLIC_API_MODE \
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_MOCK_ACCESS_MODE=$NEXT_PUBLIC_MOCK_ACCESS_MODE \
+    NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && rm -rf .next/cache
+
+FROM docker.io/library/node:22-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+FROM docker.io/library/node:22-slim
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/package.json /app/next.config.ts ./
+COPY --from=build /app/.next ./.next
+USER node
+EXPOSE 3000
+CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]

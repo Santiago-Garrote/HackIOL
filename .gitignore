@@ -4,6 +4,7 @@
 !.github/
 !.sops.yaml
 !.env.example
+!.containerignore
 
 # Secrets: never commit these
 .env

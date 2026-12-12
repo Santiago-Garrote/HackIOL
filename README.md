@@ -26,3 +26,31 @@ Real values live encrypted in `secrets.enc.yaml` (sops + age; recipients in `.so
 The dev shell installs a pre-commit hook that blocks committing `.env` files and age private keys.
 
 `secrets.enc.yaml` holds `CHANGEME` placeholders until real values are set with `sops secrets.enc.yaml`.
+
+## Run locally with Podman
+
+Podman only, no Docker. Needs the backend (`backend/`) and frontend (`frontend/`) on the branch.
+
+```bash
+nix develop            # podman + podman-compose
+nix run .#secrets      # writes .env; optional, the stack also starts without it
+podman-compose up -d --build
+```
+
+- Frontend: http://localhost:3000
+- Backend: http://localhost:8000/health and http://localhost:8000/balance
+
+`podman-compose logs -f` follows the logs; `podman-compose down` stops everything.
+
+The backend reads `.env` via `env_file`; images never contain secrets. Variables read by `compose.yaml` (set them in your shell or in `.env`):
+
+| Variable | Default | Use |
+|----------|---------|-----|
+| `MCP_MODE` | `fixture` | `live` calls the real IOL MCP. Run `cd backend && npm run login` on the host first; the token in `backend/.data/` is mounted into the container. |
+| `MOCK_ACCESS_MODE` | empty | `confirm` simulates "Confirmar operaciones". |
+| `NEXT_PUBLIC_API_MODE` | `live` | `mock` makes the frontend use its in-memory mocks. Build time: rebuild after changing it. |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL as seen by the browser. Build time. |
+| `FRONTEND_PORT` / `BACKEND_PORT` | `3000` / `8000` | Host ports. If you change them, also set `CORS_ORIGIN` (frontend origin) and `NEXT_PUBLIC_API_URL`. |
+| `CORS_ORIGIN` | `http://localhost:3000` | Origin the backend allows. |
+
+The browser calls the backend directly, so `NEXT_PUBLIC_API_URL` uses the host port, not the service name. Between containers the backend is `http://backend:8000`.
