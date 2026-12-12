@@ -15,6 +15,12 @@ export interface TaxRule {
   rate: number;
   /** El supuesto, en castellano llano. */
   assumption: string;
+  /** Si la regla se buscó en internet: la norma en pocas palabras. */
+  basis?: string;
+  /** Si la regla se buscó en internet: la fuente principal (URL). */
+  sourceUrl?: string;
+  /** Si la regla se buscó en internet: cuándo (ISO 8601). Sin esto, es la regla fija. */
+  fetchedAt?: string;
 }
 
 /**
@@ -66,16 +72,22 @@ export function grossGainArs(option: Option, mep: number): number {
   return toArs(option.finalAmount) - toArs(option.amount);
 }
 
-export function estimateTax(option: Option, mep: number): { rule?: TaxRule; gain: number; tax: number; after: number } {
-  const rule = TAX_RULES[option.kind];
+export type TaxRules = Partial<Record<InstrumentKind, TaxRule>>;
+
+export function estimateTax(
+  option: Option,
+  mep: number,
+  rules: TaxRules = TAX_RULES,
+): { rule?: TaxRule; gain: number; tax: number; after: number } {
+  const rule = rules[option.kind];
   const gain = grossGainArs(option, mep);
   const tax = rule && gain > 0 ? round2(gain * rule.rate) : 0;
   return { rule, gain, tax, after: round2(gain - tax) };
 }
 
-export function applyTaxes(options: readonly Option[], ctx: TaxContext): Option[] {
+export function applyTaxes(options: readonly Option[], ctx: TaxContext, rules: TaxRules = TAX_RULES): Option[] {
   return options.map((option) => {
-    const { rule, gain, tax, after } = estimateTax(option, ctx.mep);
+    const { rule, gain, tax, after } = estimateTax(option, ctx.mep, rules);
     const usd = option.finalAmount.currency === "USD";
     const verb = gain < 0 ? "perdés" : "ganás";
     const before = `${verb} ${ars(Math.abs(gain))}${usd ? " en pesos al dólar MEP de hoy" : ""}`;
@@ -91,6 +103,9 @@ export function applyTaxes(options: readonly Option[], ctx: TaxContext): Option[
         `Impuestos (estimado, consultá a tu contador): para una persona humana residente, ${rule.assumption}. ` +
         `Antes de impuestos ${before}; después de un impuesto estimado de ${ars(tax)}, ${after < 0 ? "perdés" : "ganás"} ${ars(Math.abs(after))}. ${EXCLUDED}`;
     }
+    if (rule?.fetchedAt) {
+      text += ` Regla buscada en internet el ${fecha(rule.fetchedAt)}${rule.sourceUrl ? ` (fuente: ${rule.sourceUrl})` : ""}.`;
+    }
     addStep(option.traceId, "reasoning", `Impuestos de ${option.title}: ${ars(gain)} antes, ${ars(after)} después (estimado)`, {
       optionId: option.id,
       kind: option.kind,
@@ -101,11 +116,19 @@ export function applyTaxes(options: readonly Option[], ctx: TaxContext): Option[
       taxArs: tax,
       netAfterTaxArs: after,
       excluded: EXCLUDED,
+      ruleSource: rule?.fetchedAt ? "internet" : "fija",
+      ...(rule?.basis ? { basis: rule.basis } : {}),
+      ...(rule?.sourceUrl ? { sourceUrl: rule.sourceUrl } : {}),
+      ...(rule?.fetchedAt ? { fetchedAt: rule.fetchedAt } : {}),
     });
     return { ...option, explanation: `${option.explanation} ${text}` };
   });
 }
 
+const fecha = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+};
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const ars = (n: number) =>
   `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
