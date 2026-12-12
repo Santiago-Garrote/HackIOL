@@ -42,7 +42,7 @@
           "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.",
           "Liquidación t1: la plata queda 1 día sin rendir antes de invertirse."
         ],
-        "explanation": "Comprás la LECAP S16F7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (16/02/2027, en 64 días), por tus $500.000 cobrás $519.939: ganás $19.939, neto de una comisión estimada de $2.488 y antes de impuestos. La letra rinde una TNA de 24,9% antes de la comisión. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($273,97, a 20% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $519.664,64 (ganás $19.664,64). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 3 que comparamos: $3.226 más que la caución, antes de impuestos.",
+        "explanation": "Comprás la LECAP S16F7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (16/02/2027, en 64 días), por tus $500.000 cobrás $519.939: ganás $19.939, neto de una comisión estimada de $2.488 y antes de impuestos. La letra rinde una TNA de 24,9% antes de la comisión. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($273,97, a 20% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $519.664,64 (ganás $19.664,64). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 4 que comparamos: $3.226 más que la caución, antes de impuestos.",
         "order": {
           "type": "order",
           "symbol": "S16F7",
@@ -51,7 +51,7 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-badac941"
+        "traceId": "trace-ff5e97b0"
       },
       {
         "id": "opt-caucion",
@@ -89,7 +89,47 @@
           "amount": 500000,
           "termDays": 60
         },
-        "traceId": "trace-badac941"
+        "traceId": "trace-ff5e97b0"
+      },
+      {
+        "id": "opt-fci",
+        "kind": "fci",
+        "instrument": "PRCPPEB",
+        "title": "FCI money market Premier Renta Corto Plazo En Pesos",
+        "amount": {
+          "currency": "ARS",
+          "amount": 500000
+        },
+        "termDays": 60,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 515307.32
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": 15307.32
+        },
+        "tna": 0.186239,
+        "fees": {
+          "currency": "ARS",
+          "amount": 0
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Liquidez inmediata: podés rescatar cuando quieras, pero la tasa no es fija y cambia día a día.",
+          "El rendimiento pasado no asegura el futuro: la TNA sale de los últimos 29 días de la cuotaparte.",
+          "El resultado es antes de impuestos."
+        ],
+        "explanation": "Suscribís $500.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 60 días tendrías $515.307,32 (ganás $15.307,32), antes de impuestos. Liquidez: la podés rescatar antes; el rescate tarda lo que diga el reglamento del fondo y el valor de la cuota puede moverse. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $1.131 menos que la caución, antes de impuestos.",
+        "order": {
+          "type": "order",
+          "symbol": "PRCPPEB",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 500000,
+          "settlementTerm": "t0"
+        },
+        "traceId": "trace-ff5e97b0"
       },
       {
         "id": "opt-mep",
@@ -130,11 +170,31 @@
           "amount": 500000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-badac941"
+        "traceId": "trace-ff5e97b0"
       }
     ],
     "mep": 1639.45,
-    "asOf": "2026-12-12T18:17:24.063Z",
-    "traceId": "trace-badac941"
+    "asOf": "2026-12-12T18:53:26.259Z",
+    "traceId": "trace-ff5e97b0",
+    "groups": {
+      "conservador": [
+        "opt-lecap-s16f7",
+        "opt-caucion",
+        "opt-fci",
+        "opt-mep"
+      ],
+      "moderado": [
+        "opt-lecap-s16f7",
+        "opt-caucion",
+        "opt-fci",
+        "opt-mep"
+      ],
+      "agresivo": [
+        "opt-lecap-s16f7",
+        "opt-caucion",
+        "opt-fci",
+        "opt-mep"
+      ]
+    }
   }
 }
