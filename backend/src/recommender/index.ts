@@ -3,7 +3,10 @@ import { HttpError } from "../http-error.js";
 import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
+import { applyAdjustments } from "./adjustments.js";
+import { groupByProfile } from "./groups.js";
 import { buildCaucionOption } from "./options/caucion.js";
+import { buildFciOption } from "./options/fci.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
@@ -19,6 +22,7 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: buildFciOption },
 ];
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
@@ -62,13 +66,13 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const options = rankWithRiskContext(usable, { profile: req.profile, mep }, req.riskContext, traceId);
+  const options = rankWithRiskContext(applyAdjustments(usable, { mep }), { profile: req.profile, mep }, req.riskContext, traceId);
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
   rememberOptions(options);
 
-  return { intent, options, mep, asOf, traceId };
+  return { intent, options, mep, asOf, traceId, groups: groupByProfile(options) };
 }
 
 function traceAlternatives(traceId: string, built: Array<Option | null>, ranked: Option[], mep: number): void {
