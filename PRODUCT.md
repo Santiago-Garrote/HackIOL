@@ -29,7 +29,7 @@ Stress test ──context──▶ Recomendador ──plan──▶ Auto inverso
   - The shocks are applied to the user's portfolio, or to the options the Recomendador is comparing.
 - **Output:** "impact if PASO 2019 repeats", per position and in total. It's a scenario, not an expectation. Later, a market-implied view (options IV, yield curve).
 - **Rule:** if no crisis in the catalog matches, it says so and labels the numbers as generic.
-- **Demo data:** the simulator account starts empty, so we buy a few seed positions early (GGAL, BMA, AL30) to have a real portfolio to stress.
+- **Demo data:** the simulator account is funded (ARS 10M, USD 10k) but has no positions. We buy a realistic seed portfolio early (GGAL, BMA, YPF, PAMP, AL30 and a LECAP), validating each order first. It also tests the order flow.
 - **IOL tools:** `get_price_history`, `get_asset_info`, `get_portfolio`. Later: `get_options_chain`, `get_yield_curve*`, `simulate_yield_curve`.
 
 ## 2. Recomendador
@@ -38,10 +38,11 @@ Stress test ──context──▶ Recomendador ──plan──▶ Auto inverso
 
 - **Input:** an intent in plain language ("tengo $1.000.000 para 30 días", "quiero pasar pesos a dólares"), plus the Stress test's risk context when there is one.
 - **How:** it compares the options in order of priority:
-  1. caución, money-market FCI, and MEP or a USD bond
-  2. other FCIs, bills, bonds and CCL
+  1. caución, and MEP or a USD bond
+  2. money-market FCIs. `get_fci_funds` returns no yields, so the yield is derived from the fund's unit-price history. If there is none, FCIs stay out of the ranking
+  3. other FCIs, bills, bonds and CCL
 
-  It computes the **real net**: fees, taxes, settlement term, liquidity and risk.
+  It computes the **real net**, easy parts first: fees from `validate_*` (shown as "antes de impuestos"), then settlement term, liquidity and risk, then taxes.
 - **Output:** options **grouped by profile** (conservador / moderado / agresivo), each with its net result, its risks, what happened to it in the historical analog, and a plain-language explanation, ready to execute.
 - **Check early:** there may be no historical caución rates or FCI unit prices for past crises. If not, the app shows an explicit assumption on screen. Also check each instrument's minimum at small amounts with `validate_*`. Caución has a $100k minimum.
 - **IOL tools:** `get_caucion_rates`/`get_caucion_rate`, `get_fci_funds`, `get_fixed_income_analytics`, `simulate_fixed_income_by_amount`, `get_asset_quote`, `get_asset_info` (MEP/CCL pairs), `get_balance`, `validate_*` (real costs).
@@ -79,6 +80,7 @@ Build order: Trigger, Data, Decision, Validation and Outcome first; then Reasoni
 
 - **Real numbers only.** Prices, rates and costs come from IOL, never invented by the AI.
 - **Show, don't predict.** It shows what happened in similar situations and proposes options. It never promises returns or sounds like financial advice.
+- **Not financial advice.** The app shows "No es asesoramiento financiero" next to recommendations and the execute button.
 - **Explain everything.** Every scenario and recommendation says why in plain Spanish, and its full decision trace is one click away.
 - **Safety first.** Always validate before executing, never accept a DDJJ without the user's explicit yes, and everything is logged.
 - **Shareable playbooks.** Flows can be exported as Claude playbooks (IOL wants to discover and share use cases).
@@ -89,16 +91,16 @@ Nothing is cut. We build in order of value, and we demo whatever we reach. Each 
 
 | | Track 1: Recomendador + backend | Track 2: Stress test | Track 3: Auto inversor + app |
 |---|---|---|---|
-| **M1 (MVP)** | Backend reaches the MCP with OAuth. Compares caución, money-market FCI and MEP/USD bond for an amount and term | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. One-button execute: validate → confirm → execute |
-| **M2** | Real net with fees and taxes. Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Trace timeline (Trigger, Data, Decision, Validation, Outcome). Deploy |
-| **M3** | Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation). Profile instruction |
+| **M1 (MVP)** | Backend reaches the MCP with OAuth. Compares caución and MEP/USD bond for an amount and term, net of fees ("antes de impuestos") | Crisis catalog plus price-history shocks applied to the compared options | Frontend with both inputs. One-button execute: validate → confirm → execute |
+| **M2** | Money-market FCIs (yield from unit-price history). Options grouped by profile | Shocks on the real portfolio (seed positions). Asset-class proxies | Trace timeline (Trigger, Data, Decision, Validation, Outcome). Deploy |
+| **M3** | Taxes in the net. Bills, other bonds, CCL | Feeds risk context into the Recomendador | Full trace (Reasoning, Alternatives, Confirmation). Profile instruction |
 | **M4** | Shareable playbooks | Market-implied view (options IV, yield curve) | Standing rules, then optional modules |
 
 ## First-hour checks
 
-- **Today is Saturday.** Ask a mentor whether the simulator will quote prices and accept orders at the 17:30 demo.
+- **Today is Saturday.** Checked at 13:09: the simulator is quoting and has full order books. Confirm with a mentor that it stays open for the 17:30 demo.
 - **Backend → MCP.** Test the OAuth login and stored token.
-- **Seed positions.** Fund the simulator account and buy the seed positions.
+- **Seed positions.** Buy the seed portfolio (the account is already funded).
 - **Options chain.** `get_options_chain` for GGAL may come back empty or without greeks.
 
 ## Optional modules
