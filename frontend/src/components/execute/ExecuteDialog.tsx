@@ -175,10 +175,13 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
       return (
         <>
           <div role="alert" className="rounded-2xl bg-warn-soft px-5 py-4">
-            <p className="font-bold text-warn">No se puede ejecutar esta operación</p>
-            <p className="mt-1 text-sm text-ink">{phase.reason}</p>
+            <h3 className="text-lg font-bold text-warn">Bloqueado por tu perfil</h3>
+            <p className="mt-1 text-ink">{phase.reason}</p>
           </div>
-          <p className="text-sm text-muted">No se envió nada a IOL.</p>
+          <p className="text-sm text-muted">
+            Este control lo hace el código, no la IA: la orden no se validó ni se envió a IOL. El perfil se cambia arriba, en
+            &ldquo;Tu perfil&rdquo;.
+          </p>
           <Footer>
             <Button onClick={onClose}>Entendido</Button>
           </Footer>
