@@ -103,6 +103,44 @@ function PhaseBody({ option, flow, onClose }: { option: Option; flow: ExecuteFlo
       );
     }
 
+    case "handoff": {
+      const { validation } = phase;
+      return (
+        <>
+          <div>
+            <h3 className="text-xl font-bold text-navy">Revisá y confirmá en IOL</h3>
+            <p className="mt-1 text-sm text-muted">IOL validó la operación. Esto es lo que se va a hacer:</p>
+          </div>
+          <OperationSummary option={option} />
+          <CostBreakdown cost={validation.cost} />
+          <RiskList risks={validation.risks} />
+          <div className="rounded-2xl bg-primary-soft px-5 py-4 text-sm">
+            <p className="font-semibold text-primary-dark">Tu cuenta está en modo &ldquo;Confirmar operaciones&rdquo;</p>
+            <p className="mt-1 text-ink">
+              Por seguridad, IOL no deja que Blindame ejecute por vos. La confirmás vos desde IOL con un link de un solo uso. Hasta
+              que no la confirmes ahí, no se ejecuta nada.
+            </p>
+          </div>
+          <Footer>
+            <Disclaimer className="sm:mr-auto" />
+            <Button variant="secondary" onClick={onClose}>
+              Cerrar
+            </Button>
+            <a
+              href={validation.confirmationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              Confirmar en IOL
+              <span aria-hidden>↗</span>
+              <span className="sr-only">(se abre en una pestaña nueva)</span>
+            </a>
+          </Footer>
+        </>
+      );
+    }
+
     case "done": {
       const { result } = phase;
       return (

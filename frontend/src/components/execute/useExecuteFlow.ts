@@ -9,6 +9,7 @@ export type Validation<S extends ExecuteValidateResponse["status"]> = Extract<Ex
 /**
  * Estados del flujo de ejecución:
  * validating → review → confirming → done, o blocked / error.
+ * En modo "Confirmar operaciones" de IOL: validating → handoff (link de IOL, sin ejecutar).
  * Nada se ejecuta sin pasar por validating y sin el clic en "Confirmar y ejecutar".
  */
 export type ExecutePhase =
@@ -16,6 +17,8 @@ export type ExecutePhase =
   | { name: "validating" }
   | { name: "review"; validation: Validation<"ok"> }
   | { name: "confirming"; validation: Validation<"ok"> }
+  /** La cuenta está en modo "Confirmar operaciones": el usuario confirma en IOL, acá no se ejecuta. */
+  | { name: "handoff"; validation: Validation<"confirmation_url"> }
   | { name: "done"; result: ExecuteConfirmResponse }
   | { name: "blocked"; reason: string; traceId: string }
   | { name: "error"; error: unknown };
@@ -24,6 +27,8 @@ function phaseFromValidation(res: ExecuteValidateResponse): ExecutePhase {
   switch (res.status) {
     case "ok":
       return { name: "review", validation: res };
+    case "confirmation_url":
+      return { name: "handoff", validation: res };
     case "blocked":
       return { name: "blocked", reason: res.reason, traceId: res.traceId };
     default:
