@@ -57,6 +57,7 @@ main
 - **Naming:** `milestone/m<N>`, `epic/m<N>-<epic id>-<slug>`, `story/m<N>-<story id>-<slug>`. Always use the prefixes: Git can't hold a branch `m1` and a branch `m1/x` at the same time.
 - **Where to branch from:** a story branches from its epic, an epic from its milestone, a milestone from `main`.
 - **PRs:** every PR targets the branch it came from, never `main` directly. Only `milestone/*` branches merge into `main`.
+- **Merging:** Claude may merge PRs (`gh pr merge`) that target `epic/*` or `milestone/*` branches without asking. A PR into `main` is a release: ask first.
 - **Blocked stories:** if a story is marked blocked, don't start it until its blocker is merged into the epic or milestone branch it needs.
 - **Releases:** merging a milestone into `main` triggers CI to build the Podman images and push them to GHCR, tagged with the milestone (`m0`, `m1`…).
 - **Containers:** Podman only, never Docker. Images are built from `Containerfile`s; run them locally with `podman-compose`.
