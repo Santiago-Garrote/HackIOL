@@ -38,3 +38,8 @@ export function getTrace(id: string): Trace | undefined {
   const trace = traces.get(id);
   return trace && structuredClone(trace);
 }
+
+/** Las trazas de este proceso, la más nueva primero (`GET /traces`). */
+export function listTraces(): Trace[] {
+  return [...traces.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((t) => structuredClone(t));
+}

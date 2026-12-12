@@ -210,11 +210,32 @@ export interface TraceStep {
 
 export interface Trace {
   id: string;
-  kind: "recommend" | "stress" | "execute";
+  kind: "recommend" | "stress" | "execute" | "rule" | "module";
   createdAt: string;
   /** Ids de trazas relacionadas (por ejemplo, la recomendación que originó una ejecución). */
   links: string[];
   steps: TraceStep[];
+}
+
+// ---------- Reglas permanentes (#93) ----------
+
+/**
+ * Una regla del usuario se activó. El backend abre una traza (disparador = la regla)
+ * y la propuesta sigue por el flujo de ejecución de siempre, enlazada a esa traza.
+ */
+export interface RuleFireRequest {
+  rule: { id: string; name: string; description: string };
+  profile: Profile;
+  /** Saldo con el que se evaluó la regla. */
+  balance: Balance;
+  /** Por qué se activó, paso a paso, en castellano llano. */
+  steps: string[];
+  /** Lo que propone la regla, todavía sin validar. */
+  proposal: Omit<Option, "traceId">;
+}
+
+export interface RuleFireResponse {
+  traceId: string;
 }
 
 // ---------- Cuenta ----------

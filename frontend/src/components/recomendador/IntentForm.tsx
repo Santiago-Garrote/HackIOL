@@ -58,7 +58,7 @@ export function IntentForm({
           onKeyDown={handleKeyDown}
           aria-describedby={hintId}
           placeholder="Por ejemplo: Tengo $1.000.000 para 30 días"
-          className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-lg text-ink shadow-inner placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary-soft"
+          className="w-full resize-none rounded-lg border border-line bg-surface px-4 py-3 text-lg text-ink shadow-inner placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary-soft"
         />
         <p id={hintId} className="text-sm text-muted">
           Escribilo como se lo dirías a un amigo. Comparamos caución, LECAPs y dólar MEP con precios de IOL.
