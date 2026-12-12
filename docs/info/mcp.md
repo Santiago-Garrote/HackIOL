@@ -76,3 +76,16 @@ They return estimated cost, fees, taxes, settlement details or cut-off times, pl
 **DDJJ flow:** `validate_*` returns `requires_ddjj` → `get_ddjj` → show the link and ask the user → `accept_ddjj` → `validate_*` again with `ddjj_accept_token` → execute.
 
 Tool descriptions mention `validate_multiple_orders` and `get_trigger_availability`, but this connection doesn't expose either one.
+
+## FCI unit-price history (checked live, M0-B10)
+
+`get_fci_funds` returns no yields (only `description`, `fciType`, `asset`, `market`, `currency`, `operable`). Unit-price history is available through `get_price_history` with `symbol=<asset>`, `market=BCBA`:
+
+- Works for PRCPPEB (Premier Renta Corto Plazo En Pesos) and ADRDOLA (Adcap Ahorro Pesos Fondo De Dinero): one daily bar per business day, 2 Nov to 11 Dec 2026 (24 bars each, with some business days missing).
+- `close` is the unit price (cuotaparte value). `open`, `high`, `low` and `volume` are always 0. PRCPPEB went 170.90 to 174.35 (about 2.0% in 39 days, steady about 0.05% per day); ADRDOLA 19.51 to 19.93 (about 2.1%).
+- Returns can be derived as `close_t / close_0 - 1`, annualized from the date span. Bars carry `date` (YYYY-MM-DD) and `time` (Unix).
+- Not universal: BAVPESA (FCI MABRA BAVSA PESOS PLUS) returned `{"bars":[]}` for the same range. Handle empty history per fund.
+- ADRDOLA's ticker looks dollar-like but `get_fci_funds` lists it as ARS. Trust `currency` from the listing.
+- `get_asset_info` works for FCIs (type "Fondo Común de Inversión", term T0, no USD/cable pairs).
+
+Decision for M2-R1: yield for money-market FCIs can be computed from `get_price_history`, with a per-fund fallback when bars are empty. Only the `plazo_fijo_pesos` funds were checked.
