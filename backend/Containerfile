@@ -1,0 +1,28 @@
+# Backend (Hono on Node 22). Build context: backend/
+# podman build -f backend/Containerfile backend/
+
+FROM docker.io/library/node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build
+
+FROM docker.io/library/node:22-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+FROM docker.io/library/node:22-slim
+ENV NODE_ENV=production PORT=8000
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY fixtures ./fixtures
+# The OAuth token file (MCP_MODE=live) lives in /app/.data; compose mounts it.
+RUN mkdir -p .data && chown node:node .data
+USER node
+EXPOSE 8000
+CMD ["node", "dist/index.js"]
