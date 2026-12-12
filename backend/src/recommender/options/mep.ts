@@ -59,6 +59,11 @@ function bestLotPrice(levels: QuoteLevel[] | undefined, last: number): number {
   return typeof p === "number" && Number.isFinite(p) && p > 0 ? p : last;
 }
 
+function discard(traceId: string, reason: string): null {
+  addStep(traceId, "alternatives", `MEP descartada: ${reason}`);
+  return null;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const ars = (n: number) => n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -76,9 +81,9 @@ export async function getMepRate(mcp: McpClient): Promise<number> {
  * Devuelve `null` si el monto no está en pesos o no alcanza para un nominal.
  */
 export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
-  if (intent.amount.currency !== "ARS") return null;
+  if (intent.amount.currency !== "ARS") return discard(traceId, "el monto no está en pesos");
   const amount = intent.amount.amount;
-  if (!(amount > 0)) return null;
+  if (!(amount > 0)) return discard(traceId, "monto inválido");
 
   const [al30, al30d] = await Promise.all([getQuote(mcp, "AL30"), getQuote(mcp, "AL30D")]);
   const al30Last = lastLotPrice(al30, "AL30");
@@ -95,7 +100,7 @@ export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: st
 
   // Con una orden por monto, la comisión sale del mismo monto.
   const nominals = Math.floor(amount / (1 + MEP_FEE_RATE) / (buyLot / unitsPerLot(al30)));
-  if (nominals < 1) return null;
+  if (nominals < 1) return discard(traceId, "el monto no alcanza para un nominal de AL30");
   const buyCost = (nominals * buyLot) / unitsPerLot(al30);
   const buyFee = buyCost * MEP_FEE_RATE;
   const usdGross = (nominals * sellLot) / unitsPerLot(al30d);

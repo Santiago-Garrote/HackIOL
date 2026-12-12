@@ -38,7 +38,7 @@ describe("buildLecapOption", () => {
       settlementTerm: "t1",
     });
     expect(opt!.traceId).toBe(trace.id);
-    expect(getTrace(trace.id)!.steps.map((s) => s.step)).toContain("decision");
+    expect(getTrace(trace.id)!.steps.map((s) => s.step)).toContain("reasoning");
   });
 
   it("$500.000 a 60 días: LECAP S16F7, con la TNA de la curva porque el simulador da 0 para letras", async () => {
