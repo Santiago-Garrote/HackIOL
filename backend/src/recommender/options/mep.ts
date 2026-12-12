@@ -2,6 +2,7 @@ import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
 import { ORDER_FEE_RATE } from "./fees.js";
+import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -80,7 +81,12 @@ export async function getMepRate(mcp: McpClient): Promise<number> {
  * Opción "pasar a dólar MEP": comprar AL30 en pesos y vender AL30D en dólares.
  * Devuelve `null` si el monto no está en pesos o no alcanza para un nominal.
  */
-export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
+export async function buildMepOption(
+  intent: Intent,
+  mcp: McpClient,
+  traceId: string,
+  fee: FeeRate = FIXED_FEE_RATE,
+): Promise<Option | null> {
   if (intent.amount.currency !== "ARS") return discard(traceId, "el monto no está en pesos");
   const amount = intent.amount.amount;
   if (!(amount > 0)) return discard(traceId, "monto inválido");
@@ -99,12 +105,12 @@ export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: st
   });
 
   // Con una orden por monto, la comisión sale del mismo monto.
-  const nominals = Math.floor(amount / (1 + MEP_FEE_RATE) / (buyLot / unitsPerLot(al30)));
+  const nominals = Math.floor(amount / (1 + fee.rate) / (buyLot / unitsPerLot(al30)));
   if (nominals < 1) return discard(traceId, "el monto no alcanza para un nominal de AL30");
   const buyCost = (nominals * buyLot) / unitsPerLot(al30);
-  const buyFee = buyCost * MEP_FEE_RATE;
+  const buyFee = buyCost * fee.rate;
   const usdGross = (nominals * sellLot) / unitsPerLot(al30d);
-  const sellFeeUsd = usdGross * MEP_FEE_RATE;
+  const sellFeeUsd = usdGross * fee.rate;
   const usdNet = round2(usdGross - sellFeeUsd);
   const pesosSpent = buyCost + buyFee;
   const effectiveMep = round2(pesosSpent / usdNet);
@@ -122,7 +128,7 @@ export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: st
   } catch (err) {
     addStep(traceId, "data", "No se pudo validar la compra de AL30 en IOL", { error: String(err) });
   }
-  const feeNote = `Las comisiones son estimadas: ${MEP_FEE_RATE * 100}% por punta, lo que IOL cobró hoy en compras reales de AL30 y AL30D.`;
+  const feeNote = `Las comisiones son estimadas: ${feePercent(fee)} por punta, ${fee.source === "iol" ? feeRateText(fee) : "lo que IOL cobró hoy en compras reales de AL30 y AL30D"}.`;
   if (validation?.status === "requires_ddjj") {
     risks.push(
       "Para operar dólar MEP IOL pide firmar una declaración jurada (DDJJ). Sin firmarla no puede calcular el costo exacto.",
@@ -138,7 +144,9 @@ export async function buildMepOption(intent: Intent, mcp: McpClient, traceId: st
     tools: ["validate_order"],
     validation: validation?.status ?? "error",
     nominals,
-    feeRate: MEP_FEE_RATE,
+    feeRate: fee.rate,
+    feeSource: fee.source,
+    feeSample: fee.sample,
     feesArs: fees,
   });
 

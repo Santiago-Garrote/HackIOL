@@ -1,7 +1,8 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
-import { ORDER_FEE_RATE, splitOrderFee } from "./fees.js";
+import { splitOrderFee } from "./fees.js";
+import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -34,7 +35,12 @@ const percent = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFra
  * `simulate_fixed_income_by_amount` con pesos da los dólares invertidos (al MEP de IOL) y la TIR;
  * el valor al final del plazo supone que el bono sigue rindiendo esa TIR (precio estable).
  */
-export async function buildBondUsdOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
+export async function buildBondUsdOption(
+  intent: Intent,
+  mcp: McpClient,
+  traceId: string,
+  fee: FeeRate = FIXED_FEE_RATE,
+): Promise<Option | null> {
   const { amount, termDays } = intent;
   if (amount.currency !== "ARS" || amount.amount <= 0 || termDays <= 0) {
     addStep(traceId, "alternatives", `${DISCARD}el monto no está en pesos`);
@@ -52,10 +58,10 @@ export async function buildBondUsdOption(intent: Intent, mcp: McpClient, traceId
 
   const fx = sim.applied_exchange_rate;
   // Una punta para comprar y otra para vender al final del plazo.
-  const { invested } = splitOrderFee(amount.amount);
+  const { invested } = splitOrderFee(amount.amount, fee.rate);
   const usdIn = sim.amount_invested * (invested / amount.amount);
   const usdGross = usdIn * Math.pow(1 + sim.tir, termDays / 365);
-  const sellFeeUsd = usdGross * ORDER_FEE_RATE;
+  const sellFeeUsd = usdGross * fee.rate;
   const usdNet = round2(usdGross - sellFeeUsd);
   const fees = round2(amount.amount - invested + sellFeeUsd * fx);
   const breakeven = round2(amount.amount / usdNet);
@@ -65,7 +71,9 @@ export async function buildBondUsdOption(intent: Intent, mcp: McpClient, traceId
     fx,
     usdIn,
     usdGross,
-    feeRate: ORDER_FEE_RATE,
+    feeRate: fee.rate,
+    feeSource: fee.source,
+    feeSample: fee.sample,
     feesArs: fees,
     breakevenMep: breakeven,
   });
@@ -86,7 +94,7 @@ export async function buildBondUsdOption(intent: Intent, mcp: McpClient, traceId
       "Riesgo soberano en dólares: depende de que el Tesoro pague sus bonos en dólares.",
       `El precio del bono se mueve todos los días: al final de los ${termDays} días podés tener menos dólares de los que mostramos.`,
       `Primero pasás tus pesos a dólar MEP (IOL usó ${ars(fx)}). Si el dólar baja de ${ars(breakeven)}, te hubiera convenido quedarte en pesos.`,
-      `Las comisiones son estimadas: ${ORDER_FEE_RATE * 100}% al comprar y otro tanto al vender, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.`,
+      `Las comisiones son estimadas: ${feePercent(fee)} al comprar y otro tanto al vender, ${feeRateText(fee)}. IOL confirma el costo exacto después de firmar la DDJJ.`,
     ],
     explanation:
       `Pasás tus ${ars(amount.amount)} a dólar MEP y comprás el bono ${USD_BOND} del Tesoro, que paga en dólares. ` +

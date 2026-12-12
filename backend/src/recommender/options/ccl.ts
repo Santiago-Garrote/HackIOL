@@ -1,7 +1,7 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
-import { ORDER_FEE_RATE } from "./fees.js";
+import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
 
 type Intent = RecommendResponse["intent"];
 
@@ -53,7 +53,12 @@ const ars = (n: number) => n.toLocaleString("es-AR", { minimumFractionDigits: 2,
  * Opción "pasar a dólar CCL" (#81): comprar GD30 en pesos y vender GD30C en dólares cable.
  * No hay `kind` CCL: va como `mep` con `instrument` "CCL GD30 → GD30C". Mismo cálculo que MEP.
  */
-export async function buildCclOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
+export async function buildCclOption(
+  intent: Intent,
+  mcp: McpClient,
+  traceId: string,
+  fee: FeeRate = FIXED_FEE_RATE,
+): Promise<Option | null> {
   const discard = (reason: string): null => {
     addStep(traceId, "alternatives", `${DISCARD}${reason}`);
     return null;
@@ -74,12 +79,12 @@ export async function buildCclOption(intent: Intent, mcp: McpClient, traceId: st
     [CCL_USD]: { last: lastUsd, bid: sellLot },
   });
 
-  const nominals = Math.floor(amount / (1 + ORDER_FEE_RATE) / (buyLot / unitsPerLot(qArs)));
+  const nominals = Math.floor(amount / (1 + fee.rate) / (buyLot / unitsPerLot(qArs)));
   if (nominals < 1) return discard(`el monto no alcanza para un nominal de ${CCL_ARS}`);
   const buyCost = (nominals * buyLot) / unitsPerLot(qArs);
-  const buyFee = buyCost * ORDER_FEE_RATE;
+  const buyFee = buyCost * fee.rate;
   const usdGross = (nominals * sellLot) / unitsPerLot(qUsd);
-  const sellFeeUsd = usdGross * ORDER_FEE_RATE;
+  const sellFeeUsd = usdGross * fee.rate;
   const usdNet = round2(usdGross - sellFeeUsd);
   const effective = round2((buyCost + buyFee) / usdNet);
   const fees = round2(buyFee + sellFeeUsd * ccl);
@@ -87,7 +92,9 @@ export async function buildCclOption(intent: Intent, mcp: McpClient, traceId: st
   addStep(traceId, "reasoning", `CCL: $${ars(amount)} → US$${ars(usdNet)} cable netos (dólar efectivo $${ars(effective)})`, {
     nominals,
     ccl,
-    feeRate: ORDER_FEE_RATE,
+    feeRate: fee.rate,
+    feeSource: fee.source,
+    feeSample: fee.sample,
     feesArs: fees,
   });
 
@@ -106,7 +113,7 @@ export async function buildCclOption(intent: Intent, mcp: McpClient, traceId: st
       `Parking de 1 día: entre comprar el ${CCL_ARS} y vender el ${CCL_USD} tenés que esperar un día hábil, y en ese día el precio puede moverse.`,
       `Si el dólar baja de $${ars(effective)}, te hubiera convenido quedarte en pesos.`,
       "Los dólares cable quedan en una cuenta del exterior: sirven para mandar afuera, pero suelen valer más caros que el MEP.",
-      `Las comisiones son estimadas: ${ORDER_FEE_RATE * 100}% por punta, lo que IOL cobró hoy en compras reales de bonos. IOL pide firmar una DDJJ y confirma el costo exacto después.`,
+      `Las comisiones son estimadas: ${feePercent(fee)} por punta, ${feeRateText(fee)}. IOL pide firmar una DDJJ y confirma el costo exacto después.`,
     ],
     explanation:
       `Comprás ${nominals.toLocaleString("es-AR")} nominales del bono ${CCL_ARS} en pesos y, después de un día hábil, ` +

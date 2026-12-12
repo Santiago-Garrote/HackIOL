@@ -1,7 +1,8 @@
 import type { Option, RecommendResponse } from "../../contracts.js";
 import type { McpClient } from "../../mcp/types.js";
 import { addStep } from "../../traces/store.js";
-import { ORDER_FEE_RATE, splitOrderFee } from "./fees.js";
+import { splitOrderFee } from "./fees.js";
+import { FIXED_FEE_RATE, feePercent, feeRateText, type FeeRate } from "./fee-rate.js";
 import type { CurvePoint } from "./lecap.js";
 
 type Intent = RecommendResponse["intent"];
@@ -63,7 +64,12 @@ const percent = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFra
  * comprado en BCBA y tenido al vencimiento. Los montos salen de `simulate_fixed_income_by_amount`,
  * que valúa con el CER de hoy: no proyecta la inflación futura, que se suma a lo que mostramos.
  */
-export async function buildBondArsOption(intent: Intent, mcp: McpClient, traceId: string): Promise<Option | null> {
+export async function buildBondArsOption(
+  intent: Intent,
+  mcp: McpClient,
+  traceId: string,
+  fee: FeeRate = FIXED_FEE_RATE,
+): Promise<Option | null> {
   const { amount, termDays } = intent;
   if (amount.currency !== "ARS" || amount.amount <= 0 || termDays <= 0) {
     addStep(traceId, "alternatives", `${DISCARD}el monto no está en pesos`);
@@ -93,7 +99,7 @@ export async function buildBondArsOption(intent: Intent, mcp: McpClient, traceId
   }
   addStep(traceId, "data", `Simulación de IOL: ${point.ticker} por ${pesos(amount.amount)}`, sim);
 
-  const { invested, fee: fees } = splitOrderFee(amount.amount);
+  const { invested, fee: fees } = splitOrderFee(amount.amount, fee.rate);
   const finalAmount = (amount.amount + sim.gain) * (invested / amount.amount);
   const netResult = finalAmount - amount.amount;
   const days = point.days!;
@@ -105,7 +111,9 @@ export async function buildBondArsOption(intent: Intent, mcp: McpClient, traceId
     days,
     termDays,
     realTir: point.tir,
-    feeRate: ORDER_FEE_RATE,
+    feeRate: fee.rate,
+    feeSource: fee.source,
+    feeSample: fee.sample,
     fees,
   });
 
@@ -126,7 +134,7 @@ export async function buildBondArsOption(intent: Intent, mcp: McpClient, traceId
         : "Si lo vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder.",
       "Riesgo soberano en pesos: depende de que el Tesoro pague.",
       "Ajusta por inflación (CER): lo que mostramos usa el CER de hoy; si la inflación es baja, ganás poco.",
-      `La comisión es estimada: ${ORDER_FEE_RATE * 100}% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.`,
+      `La comisión es estimada: ${feePercent(fee)} de la compra, ${feeRateText(fee)}. IOL confirma el costo exacto después de firmar la DDJJ.`,
     ],
     explanation:
       `Comprás el bono ${point.ticker} del Tesoro, que ajusta por inflación (CER). ` +
