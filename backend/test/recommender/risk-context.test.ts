@@ -98,7 +98,8 @@ describe("recommend con riskContext", () => {
       unitFixtures(),
     );
     expect(res.options.length).toBeGreaterThan(0);
-    for (const o of res.options) expect(o.risks.at(-1)).toMatch(/^Si se repite la devaluación de 2018, esta opción /);
+    // La línea del stress test va en cada opción (después puede ir la de impuestos sin estimar).
+    for (const o of res.options) expect(o.risks.some((r) => /^Si se repite la devaluación de 2018, esta opción /.test(r))).toBe(true);
     const trace = getTrace(res.traceId)!;
     expect(trace.links).toEqual([stress.id]);
     expect(trace.steps.some((s) => s.step === "reasoning")).toBe(true);

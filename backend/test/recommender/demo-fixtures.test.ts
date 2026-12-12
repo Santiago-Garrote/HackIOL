@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecommendRequest, RecommendResponse } from "../../src/contracts.js";
 import { FixtureMcpClient } from "../../src/mcp/fixture-client.js";
 import type { McpClient } from "../../src/mcp/types.js";
@@ -25,6 +25,14 @@ const fixtures: McpClient = {
 const EXPECTED_KINDS = ["bono_ars", "bono_usd", "caucion", "fci", "lecap", "mep", "mep"];
 
 describe("demo en MCP_MODE=fixture (grabada en vivo con scripts/record-demo.ts)", () => {
+  // Sin IA: los impuestos quedan "sin estimar" (no hay tabla fija). Los fixtures guardan ese texto
+  // en `risks` y `explanation`; los números de cada opción son los grabados en vivo.
+  beforeEach(() => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("CLAUDE_CLI", "");
+    return () => vi.unstubAllEnvs();
+  });
+
   for (const { slug, request } of DEMO_REQUESTS) {
     it(`"${request.text}": las mismas opciones que en vivo`, async () => {
       const recorded = JSON.parse(readFileSync(`${DEMO_DIR}${slug}.json`, "utf8")) as {

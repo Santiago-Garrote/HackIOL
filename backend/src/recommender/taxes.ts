@@ -4,10 +4,14 @@ import { addStep } from "../traces/store.js";
 /**
  * Impuestos en el neto (#80, M3-R1): estimado para una persona humana residente en Argentina.
  *
- * No cambia `Option` ni sus números (`finalAmount` sigue siendo antes de impuestos, como dice el
- * contrato): agrega a `explanation` el neto antes y después de impuestos con el supuesto usado, y
- * deja el cálculo en la traza (`reasoning`). Es una estimación con la regla que conocemos, no
- * asesoramiento impositivo.
+ * No hay alícuotas escritas a mano: las reglas salen solo de la búsqueda en internet
+ * (`tax-rules-source.ts`, validadas y persistidas en el KV). Si no hay reglas (sin IA, la búsqueda
+ * falló o no trajo ese tipo de instrumento), la opción queda con los impuestos SIN ESTIMAR y lo dice
+ * en riesgos, explicación y traza, sin inventar una alícuota.
+ *
+ * No cambia los números de `Option` (`finalAmount` sigue siendo antes de impuestos, como dice el
+ * contrato), y el ranking compara siempre antes de impuestos: una opción no sube por tener el
+ * impuesto sin estimar.
  */
 
 export interface TaxRule {
@@ -15,51 +19,40 @@ export interface TaxRule {
   rate: number;
   /** El supuesto, en castellano llano. */
   assumption: string;
-  /** Si la regla se buscó en internet: la norma en pocas palabras. */
+  /** La norma en pocas palabras. */
   basis?: string;
-  /** Si la regla se buscó en internet: la fuente principal (URL). */
+  /** La fuente principal (URL). */
   sourceUrl?: string;
-  /** Si la regla se buscó en internet: cuándo (ISO 8601). Sin esto, es la regla fija. */
-  fetchedAt?: string;
+  /** Cuándo se buscó en internet (ISO 8601). */
+  fetchedAt: string;
+}
+
+export type TaxRules = Partial<Record<InstrumentKind, TaxRule>>;
+
+/** Tipos de instrumento cuya regla se busca en internet, con una descripción neutra (sin afirmar normativa). */
+export const TAX_KINDS: Partial<Record<InstrumentKind, string>> = {
+  caucion: "caución bursátil colocadora en pesos (interés)",
+  lecap: "LECAP y BONCAP, letras y bonos del Tesoro en pesos a tasa fija (interés y resultado por venta o rescate)",
+  bono_ars: "títulos públicos nacionales en pesos (intereses y resultado por venta)",
+  bono_usd: "títulos públicos nacionales en dólares (intereses, resultado por venta y diferencia de cambio)",
+  mep: "compra y venta de dólar MEP con bonos (diferencia de cambio para una persona humana)",
+  fci: "rescate de cuotapartes de un fondo común de inversión abierto money market en pesos",
+};
+
+/** Por qué no hay reglas de internet. */
+export type TaxRulesMissingReason = "sin-ia" | "busqueda-fallo";
+
+/** Lo que entra a `applyTaxes`: las reglas válidas (vacías si no hay) y por qué faltan. */
+export interface TaxRulesInput {
+  rules: TaxRules;
+  /** Si no hay ninguna regla: por qué. */
+  reason?: TaxRulesMissingReason;
 }
 
 /**
- * Regla por tipo de instrumento, para personas humanas residentes (Ganancias, ley 20.628 con los
- * cambios de la ley 27.541: art. 26 inc. h y u, y art. 98).
+ * Aclaración, sin afirmar alícuotas: Bienes Personales depende del patrimonio total y no se estima.
  */
-export const TAX_RULES: Partial<Record<InstrumentKind, TaxRule>> = {
-  caucion: {
-    rate: 0,
-    assumption:
-      "el interés de una caución o un plazo fijo en pesos está exento de Ganancias para personas humanas residentes",
-  },
-  lecap: {
-    rate: 0,
-    assumption:
-      "los intereses y la ganancia de LECAP, BONCAP y otros títulos públicos están exentos de Ganancias para personas humanas residentes",
-  },
-  bono_ars: {
-    rate: 0,
-    assumption: "los intereses y la ganancia de títulos públicos están exentos de Ganancias para personas humanas residentes",
-  },
-  bono_usd: {
-    rate: 0,
-    assumption:
-      "los intereses y la ganancia de títulos públicos están exentos de Ganancias para personas humanas residentes, y la suba del dólar no se grava",
-  },
-  mep: {
-    rate: 0,
-    assumption:
-      "comprar y vender el bono en el día no deja ganancia en pesos al cierre, y la diferencia de cambio de una persona humana no paga Ganancias",
-  },
-  fci: {
-    rate: 0,
-    assumption:
-      "el rescate de cuotapartes de un fondo común abierto que invierte en activos exentos está exento de Ganancias para personas humanas residentes",
-  },
-};
-
-const EXCLUDED = "No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.";
+const EXCLUDED = "No incluye Bienes Personales: no lo estimamos porque depende de tu patrimonio total.";
 
 export interface TaxContext {
   /** Dólar MEP de hoy, para pasar a pesos las opciones en dólares. */
@@ -72,60 +65,84 @@ export function grossGainArs(option: Option, mep: number): number {
   return toArs(option.finalAmount) - toArs(option.amount);
 }
 
-export type TaxRules = Partial<Record<InstrumentKind, TaxRule>>;
-
 export function estimateTax(
   option: Option,
   mep: number,
-  rules: TaxRules = TAX_RULES,
-): { rule?: TaxRule; gain: number; tax: number; after: number } {
+  rules: TaxRules = {},
+): { rule?: TaxRule; gain: number; tax: number | null; after: number | null } {
   const rule = rules[option.kind];
   const gain = grossGainArs(option, mep);
-  const tax = rule && gain > 0 ? round2(gain * rule.rate) : 0;
+  if (!rule) return { gain, tax: null, after: null };
+  const tax = gain > 0 ? round2(gain * rule.rate) : 0;
   return { rule, gain, tax, after: round2(gain - tax) };
 }
 
-export function applyTaxes(options: readonly Option[], ctx: TaxContext, rules: TaxRules = TAX_RULES): Option[] {
+/** Por qué este tipo de instrumento queda sin estimar. */
+export function missingTaxReason(kind: InstrumentKind, input: TaxRulesInput): string {
+  if (input.reason === "sin-ia") return "no hay IA configurada para buscar la normativa vigente en internet";
+  if (input.reason === "busqueda-fallo") return "la búsqueda de la normativa vigente en internet falló";
+  if (!TAX_KINDS[kind]) return "no buscamos la regla de este tipo de instrumento";
+  return "la búsqueda en internet no trajo una regla válida para este tipo de instrumento";
+}
+
+export function applyTaxes(options: readonly Option[], ctx: TaxContext, input: TaxRulesInput = { rules: {} }): Option[] {
   return options.map((option) => {
-    const { rule, gain, tax, after } = estimateTax(option, ctx.mep, rules);
+    const { rule, gain, tax, after } = estimateTax(option, ctx.mep, input.rules);
     const usd = option.finalAmount.currency === "USD";
     const verb = gain < 0 ? "perdés" : "ganás";
     const before = `${verb} ${ars(Math.abs(gain))}${usd ? " en pesos al dólar MEP de hoy" : ""}`;
-    let text: string;
-    if (!rule) {
-      text = `Impuestos: no estimamos los impuestos de este instrumento; el neto es antes de impuestos (${before}). Consultá a tu contador.`;
-    } else if (tax === 0) {
-      text =
-        `Impuestos (estimado, consultá a tu contador): para una persona humana residente, ${rule.assumption}. ` +
-        `Antes de impuestos ${before}; después de impuestos, lo mismo. ${EXCLUDED}`;
-    } else {
-      text =
-        `Impuestos (estimado, consultá a tu contador): para una persona humana residente, ${rule.assumption}. ` +
-        `Antes de impuestos ${before}; después de un impuesto estimado de ${ars(tax)}, ${after < 0 ? "perdés" : "ganás"} ${ars(Math.abs(after))}. ${EXCLUDED}`;
+
+    if (!rule || tax == null || after == null) {
+      const why = missingTaxReason(option.kind, input);
+      const text =
+        `Impuestos sin estimar: ${why}. El resultado es antes de impuestos (${before}) y la comparación con las otras ` +
+        `opciones también es antes de impuestos. Consultá a tu contador.`;
+      addStep(option.traceId, "reasoning", `Impuestos de ${option.title}: sin estimar (${why})`, {
+        optionId: option.id,
+        kind: option.kind,
+        profile: "persona humana residente",
+        status: "sin estimar",
+        reason: why,
+        rate: null,
+        netBeforeTaxArs: round2(gain),
+        taxArs: null,
+        netAfterTaxArs: null,
+      });
+      return {
+        ...option,
+        risks: [...option.risks, `Impuestos sin estimar: ${why}.`],
+        explanation: `${option.explanation} ${text}`,
+      };
     }
-    if (rule?.fetchedAt) {
-      text += ` Regla buscada en internet el ${fecha(rule.fetchedAt)}${rule.sourceUrl ? ` (fuente: ${rule.sourceUrl})` : ""}.`;
-    }
+
+    let text =
+      `Impuestos (estimado, consultá a tu contador): para una persona humana residente, ${rule.assumption}. ` +
+      (tax === 0
+        ? `Antes de impuestos ${before}; después de impuestos, lo mismo.`
+        : `Antes de impuestos ${before}; después de un impuesto estimado de ${ars(tax)}, ${after < 0 ? "perdés" : "ganás"} ${ars(Math.abs(after))}.`) +
+      ` ${EXCLUDED}`;
+    text += ` Regla buscada en internet el ${fecha(rule.fetchedAt)}${rule.sourceUrl ? ` (fuente: ${rule.sourceUrl})` : ""}.`;
     addStep(option.traceId, "reasoning", `Impuestos de ${option.title}: ${ars(gain)} antes, ${ars(after)} después (estimado)`, {
       optionId: option.id,
       kind: option.kind,
       profile: "persona humana residente",
-      rate: rule?.rate ?? null,
-      assumption: rule?.assumption ?? "sin regla para este instrumento",
+      status: "estimado",
+      rate: rule.rate,
+      assumption: rule.assumption,
       netBeforeTaxArs: round2(gain),
       taxArs: tax,
       netAfterTaxArs: after,
       excluded: EXCLUDED,
-      ruleSource: rule?.fetchedAt ? "internet" : "fija",
-      ...(rule?.basis ? { basis: rule.basis } : {}),
-      ...(rule?.sourceUrl ? { sourceUrl: rule.sourceUrl } : {}),
-      ...(rule?.fetchedAt ? { fetchedAt: rule.fetchedAt } : {}),
+      ruleSource: "internet",
+      ...(rule.basis ? { basis: rule.basis } : {}),
+      ...(rule.sourceUrl ? { sourceUrl: rule.sourceUrl } : {}),
+      fetchedAt: rule.fetchedAt,
     });
     return { ...option, explanation: `${option.explanation} ${text}` };
   });
 }
 
-const fecha = (iso: string) => {
+export const fecha = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
 };
