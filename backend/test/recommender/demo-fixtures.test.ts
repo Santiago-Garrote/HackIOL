@@ -22,6 +22,8 @@ const fixtures: McpClient = {
   },
 };
 
+const EXPECTED_KINDS = ["bono_ars", "bono_usd", "caucion", "fci", "lecap", "mep", "mep"];
+
 describe("demo en MCP_MODE=fixture (grabada en vivo con scripts/record-demo.ts)", () => {
   for (const { slug, request } of DEMO_REQUESTS) {
     it(`"${request.text}": las mismas opciones que en vivo`, async () => {
@@ -30,7 +32,7 @@ describe("demo en MCP_MODE=fixture (grabada en vivo con scripts/record-demo.ts)"
         response: RecommendResponse;
       };
       expect(recorded.request).toEqual(request);
-      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(["caucion", "fci", "lecap", "mep"]);
+      expect(recorded.response.options.map((o) => o.kind).sort()).toEqual(EXPECTED_KINDS);
 
       const replay = await recommend(request, fixtures);
       expect(stable(replay)).toEqual(stable(recorded.response));

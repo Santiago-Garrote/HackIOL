@@ -41,14 +41,14 @@
           "La tasa es fija en pesos: si la inflación o el dólar suben más, perdés poder de compra.",
           "IOL no informó comisiones al validar: el resultado final puede ser algo menor."
         ],
-        "explanation": "Le prestás tus $2.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $2.033.041,10 (ganás $33.041,10), antes de impuestos; IOL no informó comisiones al validarla. Liquidez: la plata queda inmovilizada hasta el vencimiento; no le restamos nada por eso, pero no la podés usar antes. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 4 que comparamos, antes de impuestos.",
+        "explanation": "Le prestás tus $2.000.000,00 a otros inversores por 30 días y el mercado garantiza que te los devuelvan. IOL paga hoy una tasa nominal anual de 20,1% para ese plazo. El 11/01/2027 cobrás $2.033.041,10 (ganás $33.041,10), antes de impuestos; IOL no informó comisiones al validarla. Liquidez: la plata queda inmovilizada hasta el vencimiento; no le restamos nada por eso, pero no la podés usar antes. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Es la que más te deja de las 7 que comparamos, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, el interés de una caución o un plazo fijo en pesos está exento de Ganancias para personas humanas residentes. Antes de impuestos ganás $33.041,10; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
         "order": {
           "type": "caucion",
           "currency": "ARS",
           "amount": 2000000,
           "termDays": 30
         },
-        "traceId": "trace-86e9191c"
+        "traceId": "trace-77295cb3"
       },
       {
         "id": "opt-fci",
@@ -79,7 +79,7 @@
           "El rendimiento pasado no asegura el futuro: la TNA sale de los últimos 29 días de la cuotaparte.",
           "El resultado es antes de impuestos."
         ],
-        "explanation": "Suscribís $2.000.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 30 días tendrías $2.030.614,63 (ganás $30.614,63), antes de impuestos. Liquidez: la podés rescatar antes; el rescate tarda lo que diga el reglamento del fondo y el valor de la cuota puede moverse. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $2.426 menos que la caución, antes de impuestos.",
+        "explanation": "Suscribís $2.000.000,00 en Premier Renta Corto Plazo En Pesos, un fondo de dinero en pesos que podés rescatar en el día. En los últimos 29 días su cuotaparte rindió a una tasa nominal anual de 18,62%. Si sigue igual, en 30 días tendrías $2.030.614,63 (ganás $30.614,63), antes de impuestos. Liquidez: la podés rescatar antes; el rescate tarda lo que diga el reglamento del fondo y el valor de la cuota puede moverse. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $2.426 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, el rescate de cuotapartes de un fondo común abierto que invierte en activos exentos está exento de Ganancias para personas humanas residentes. Antes de impuestos ganás $30.614,63; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
         "order": {
           "type": "order",
           "symbol": "PRCPPEB",
@@ -88,7 +88,7 @@
           "amount": 2000000,
           "settlementTerm": "t0"
         },
-        "traceId": "trace-86e9191c"
+        "traceId": "trace-77295cb3"
       },
       {
         "id": "opt-lecap-t15e7",
@@ -102,13 +102,13 @@
         "termDays": 32,
         "finalAmount": {
           "currency": "ARS",
-          "amount": 2025219.71
+          "amount": 2023939.83
         },
         "netResult": {
           "currency": "ARS",
-          "amount": 25219.71
+          "amount": 23939.83
         },
-        "tna": 0.20780117837247936,
+        "tna": 0.2004717501805402,
         "fees": {
           "currency": "ARS",
           "amount": 9950.25
@@ -120,7 +120,7 @@
           "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.",
           "Liquidación t1: la plata queda 1 día sin rendir antes de invertirse."
         ],
-        "explanation": "Comprás la BONCAP T15E7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (15/01/2027, en 32 días), por tus $2.000.000 cobrás $2.026.321: ganás $26.321, neto de una comisión estimada de $9.950 y antes de impuestos. La letra rinde una TNA de 20,8% antes de la comisión. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $2.025.219,71 (ganás $25.219,71). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $7.821 menos que la caución, antes de impuestos.",
+        "explanation": "Comprás la BONCAP T15E7, una letra del Tesoro en pesos a tasa fija. Si la tenés hasta que vence (15/01/2027, en 32 días), por tus $2.000.000 cobrás $2.025.041: ganás $25.041, neto de una comisión estimada de $9.950 y antes de impuestos. La letra rinde una TNA de 20% antes de la comisión. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $2.023.939,83 (ganás $23.939,83). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $9.101 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, los intereses y la ganancia de LECAP, BONCAP y otros títulos públicos están exentos de Ganancias para personas humanas residentes. Antes de impuestos ganás $23.939,83; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
         "order": {
           "type": "order",
           "symbol": "T15E7",
@@ -129,7 +129,92 @@
           "amount": 2000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-86e9191c"
+        "traceId": "trace-77295cb3"
+      },
+      {
+        "id": "opt-bono-usd-al30d",
+        "kind": "bono_usd",
+        "instrument": "AL30D",
+        "title": "Bono del Tesoro en dólares",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 1213.88
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 1213.88
+        },
+        "tna": 0.15658993515196715,
+        "fees": {
+          "currency": "ARS",
+          "amount": 20017.3
+        },
+        "riskLevel": "alto",
+        "risks": [
+          "Riesgo soberano en dólares: depende de que el Tesoro pague sus bonos en dólares.",
+          "El precio del bono se mueve todos los días: al final de los 30 días podés tener menos dólares de los que mostramos.",
+          "Primero pasás tus pesos a dólar MEP (IOL usó $1.649,45). Si el dólar baja de $1.646,70, te hubiera convenido quedarte en pesos.",
+          "Las comisiones son estimadas: 0.5% al comprar y otro tanto al vender, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.",
+          "Parking de 1 día: en ese tiempo la plata no rinde y el precio de los bonos puede moverse."
+        ],
+        "explanation": "Pasás tus $2.000.000,00 a dólar MEP y comprás el bono AL30D del Tesoro, que paga en dólares. Rinde 15,7% anual en dólares: si su precio no cambia, en 30 días lo vendés y te quedan US$1.214,55, neto de comisiones y antes de impuestos. Te conviene si al final del plazo el dólar está por encima de $1.646,70. Por el parking de 1 día del MEP tus pesos quedan 1 día sin rendir: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL, US$0,67 al MEP de hoy) ya está restado. Con eso te quedan US$1.213,88 y te conviene si el dólar MEP supera los $1.647,61. Liquidez: una vez que tenés los dólares, los podés usar o vender cuando quieras; no le restamos nada por eso. Riesgo alto: el resultado puede salir bastante peor que el calculado; no lo descontamos del número, pero para perfiles conservador y moderado pesa en contra al desempatar. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.648. Te deja $24.155 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, los intereses y la ganancia de títulos públicos están exentos de Ganancias para personas humanas residentes, y la suba del dólar no se grava. Antes de impuestos ganás $8.886,43 en pesos al dólar MEP de hoy; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "breakevenMep": 1647.61,
+        "order": {
+          "type": "order",
+          "symbol": "AL30D",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 1206.15,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-77295cb3"
+      },
+      {
+        "id": "opt-bono-ars-x29e7",
+        "kind": "bono_ars",
+        "instrument": "X29E7",
+        "title": "Bono CER que vence el 29/01/2027",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 46,
+        "finalAmount": {
+          "currency": "ARS",
+          "amount": 1992690.58
+        },
+        "netResult": {
+          "currency": "ARS",
+          "amount": -7309.42
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 9950.25
+        },
+        "riskLevel": "bajo",
+        "risks": [
+          "Vence en 46 días, 16 más de lo que pediste. Si necesitás la plata antes, tenés que venderlo al precio del día.",
+          "Riesgo soberano en pesos: depende de que el Tesoro pague.",
+          "Ajusta por inflación (CER): lo que mostramos usa el CER de hoy; si la inflación es baja, ganás poco.",
+          "La comisión es estimada: 0.5% de la compra, lo que IOL cobró hoy en compras reales de bonos. IOL confirma el costo exacto después de firmar la DDJJ.",
+          "Liquidación t1: la plata queda 1 día sin rendir antes de invertirse.",
+          "Si la vendés antes del vencimiento, el precio puede ser menor y ganar menos o perder."
+        ],
+        "explanation": "Comprás el bono X29E7 del Tesoro, que ajusta por inflación (CER). Si lo tenés hasta que vence (29/01/2027, en 46 días), por tus $2.000.000 cobrás al menos $1.993.792 con el CER de hoy, más lo que suba la inflación hasta ese día. Es neto de una comisión estimada de $9.950 y antes de impuestos. Rinde 0,8% anual por encima de la inflación. La orden liquida en t1: tus pesos quedan 1 día sin rendir hasta que se acredita la compra: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL) ya está restado. Con eso, al final tenés $1.992.690,58 (ganás $-7.309,42). Liquidez: la podés vender antes del vencimiento, pero al precio de ese día; el número supone que la tenés hasta el final. Riesgo bajo: el número no tiene descuento por riesgo; si dos opciones dejan lo mismo, va primero la de menos riesgo. Te deja $40.351 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, los intereses y la ganancia de títulos públicos están exentos de Ganancias para personas humanas residentes. Antes de impuestos perdés $7.309,42; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "order": {
+          "type": "order",
+          "symbol": "X29E7",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 2000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-77295cb3"
       },
       {
         "id": "opt-mep",
@@ -143,25 +228,25 @@
         "termDays": 30,
         "finalAmount": {
           "currency": "USD",
-          "amount": 1204.74
+          "amount": 1194.86
         },
         "netResult": {
           "currency": "USD",
-          "amount": 1204.74
+          "amount": 1194.86
         },
         "fees": {
           "currency": "ARS",
-          "amount": 19880.79
+          "amount": 19892.16
         },
         "riskLevel": "medio",
         "risks": [
           "Parking de 1 día: entre comprar el AL30 y vender el AL30D tenés que esperar un día hábil, y en ese día el precio de los bonos puede moverse.",
-          "Si el dólar MEP baja de $1.659,16, te hubiera convenido quedarte en pesos.",
+          "Si el dólar MEP baja de $1.672,84, te hubiera convenido quedarte en pesos.",
           "Para operar dólar MEP IOL pide firmar una declaración jurada (DDJJ). Sin firmarla no puede calcular el costo exacto.",
           "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de AL30 y AL30D. El costo exacto se confirma después de firmar la DDJJ."
         ],
-        "explanation": "Comprás 2.362 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $2.000.000,00 te quedan US$1.205,41, neto de comisiones y antes de impuestos: un dólar de $1.659,16. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. Por el parking de 1 día del MEP tus pesos quedan 1 día sin rendir: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL, US$0,67 al MEP de hoy) ya está restado. Con eso te quedan US$1.204,74 y te conviene si el dólar MEP supera los $1.660,08. Liquidez: una vez que tenés los dólares, los podés usar o vender cuando quieras; no le restamos nada por eso. Riesgo medio: el resultado puede salir distinto del calculado; no lo descontamos del número, pero para un perfil conservador pesa en contra al desempatar. En pesos lo comparamos con el dólar MEP de hoy ($1.639): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.660. Te deja $57.930 menos que la caución, antes de impuestos.",
-        "breakevenMep": 1660.08,
+        "explanation": "Comprás 2.344 nominales del bono AL30 en pesos y, después de un día hábil, los vendés como AL30D en dólares. Con $2.000.000,00 te quedan US$1.195,53, neto de comisiones y antes de impuestos: un dólar de $1.672,84. Te conviene si al final del plazo el dólar MEP está por encima de ese valor. Por el parking de 1 día del MEP tus pesos quedan 1 día sin rendir: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL, US$0,67 al MEP de hoy) ya está restado. Con eso te quedan US$1.194,86 y te conviene si el dólar MEP supera los $1.673,78. Liquidez: una vez que tenés los dólares, los podés usar o vender cuando quieras; no le restamos nada por eso. Riesgo medio: el resultado puede salir distinto del calculado; no lo descontamos del número, pero para un perfil conservador pesa en contra al desempatar. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.674. Te deja $55.631 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, comprar y vender el bono en el día no deja ganancia en pesos al cierre, y la diferencia de cambio de una persona humana no paga Ganancias. Antes de impuestos perdés $22.590,34 en pesos al dólar MEP de hoy; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "breakevenMep": 1673.78,
         "order": {
           "type": "order",
           "symbol": "AL30",
@@ -170,30 +255,79 @@
           "amount": 2000000,
           "settlementTerm": "t1"
         },
-        "traceId": "trace-86e9191c"
+        "traceId": "trace-77295cb3"
+      },
+      {
+        "id": "opt-ccl",
+        "kind": "mep",
+        "instrument": "CCL GD30 → GD30C",
+        "title": "Pasar a dólar CCL (cable)",
+        "amount": {
+          "currency": "ARS",
+          "amount": 2000000
+        },
+        "termDays": 30,
+        "finalAmount": {
+          "currency": "USD",
+          "amount": 1089.92
+        },
+        "netResult": {
+          "currency": "USD",
+          "amount": 1089.92
+        },
+        "fees": {
+          "currency": "ARS",
+          "amount": 19831.17
+        },
+        "riskLevel": "medio",
+        "risks": [
+          "Parking de 1 día: entre comprar el GD30 y vender el GD30C tenés que esperar un día hábil, y en ese día el precio puede moverse.",
+          "Si el dólar baja de $1.833,24, te hubiera convenido quedarte en pesos.",
+          "Los dólares cable quedan en una cuenta del exterior: sirven para mandar afuera, pero suelen valer más caros que el MEP.",
+          "Las comisiones son estimadas: 0.5% por punta, lo que IOL cobró hoy en compras reales de bonos. IOL pide firmar una DDJJ y confirma el costo exacto después."
+        ],
+        "explanation": "Comprás 2.308 nominales del bono GD30 en pesos y, después de un día hábil, los vendés como GD30C en dólares cable (CCL de hoy: $1.803,60). Con $2.000.000,00 te quedan US$1.090,59, neto de comisiones y antes de impuestos: un dólar de $1.833,24. Te conviene si al final del plazo el dólar está por encima de ese valor. Por el parking de 1 día del MEP tus pesos quedan 1 día sin rendir: lo que dejás de ganar ese día ($1.101,37, a 20,1% de TNA, la de la caución de IOL, US$0,67 al MEP de hoy) ya está restado. Con eso te quedan US$1.089,92 y te conviene si el dólar MEP supera los $1.834,37. Liquidez: una vez que tenés los dólares, los podés usar o vender cuando quieras; no le restamos nada por eso. Riesgo medio: el resultado puede salir distinto del calculado; no lo descontamos del número, pero para un perfil conservador pesa en contra al desempatar. En pesos lo comparamos con el dólar MEP de hoy ($1.655): cuánto te deja en pesos depende de cuánto valga el dólar al final del plazo. Deja más que quedarte en pesos solo si al final del plazo el dólar MEP pasa los $1.834. Te deja $229.300 menos que la caución, antes de impuestos. Impuestos (estimado, consultá a tu contador): para una persona humana residente, comprar y vender el bono en el día no deja ganancia en pesos al cierre, y la diferencia de cambio de una persona humana no paga Ganancias. Antes de impuestos perdés $196.258,69 en pesos al dólar MEP de hoy; después de impuestos, lo mismo. No incluye Bienes Personales, que depende de tu patrimonio total al 31 de diciembre.",
+        "breakevenMep": 1834.37,
+        "order": {
+          "type": "order",
+          "symbol": "GD30",
+          "market": "BCBA",
+          "side": "buy",
+          "amount": 2000000,
+          "settlementTerm": "t1"
+        },
+        "traceId": "trace-77295cb3"
       }
     ],
-    "mep": 1639.45,
-    "asOf": "2026-12-12T18:53:26.266Z",
-    "traceId": "trace-86e9191c",
+    "mep": 1654.93,
+    "asOf": "2026-12-12T18:59:12.109Z",
+    "traceId": "trace-77295cb3",
     "groups": {
       "conservador": [
         "opt-caucion",
         "opt-fci",
         "opt-lecap-t15e7",
-        "opt-mep"
+        "opt-bono-usd-al30d",
+        "opt-mep",
+        "opt-ccl"
       ],
       "moderado": [
         "opt-caucion",
         "opt-fci",
         "opt-lecap-t15e7",
-        "opt-mep"
+        "opt-bono-usd-al30d",
+        "opt-bono-ars-x29e7",
+        "opt-mep",
+        "opt-ccl"
       ],
       "agresivo": [
         "opt-caucion",
         "opt-fci",
         "opt-lecap-t15e7",
-        "opt-mep"
+        "opt-bono-usd-al30d",
+        "opt-bono-ars-x29e7",
+        "opt-mep",
+        "opt-ccl"
       ]
     }
   }
