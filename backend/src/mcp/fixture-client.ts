@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import type { McpClient } from "./types.js";
@@ -35,13 +35,50 @@ export class FixtureMcpClient implements McpClient {
   async callTool<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
     const key = argsKey(args);
     const candidates = [...(key ? [`${name}__${key}.json`] : []), `${name}.json`];
-    for (const file of candidates) {
-      const path = join(this.dir, file);
-      if (existsSync(path)) return JSON.parse(await readFile(path, "utf8")) as T;
+    const [exact, generic] = key ? candidates : [undefined, candidates[0]];
+    if (exact && existsSync(join(this.dir, exact))) return JSON.parse(await readFile(join(this.dir, exact), "utf8")) as T;
+    // Precios con fechas: nunca devolver la serie genérica tal cual (es de otro activo y otro período).
+    const dated = name === "get_price_history" && typeof args.from_date === "string" && typeof args.to_date === "string";
+    if (!dated && generic && existsSync(join(this.dir, generic))) return JSON.parse(await readFile(join(this.dir, generic), "utf8")) as T;
+    if (dated) {
+      const fromRecorded = await this.priceHistoryInWindow(args);
+      if (fromRecorded) return fromRecorded as T;
     }
     throw new Error(
       `No hay fixture para la tool "${name}" con args ${JSON.stringify(args)}. ` +
         `Creá ${candidates.map((c) => join(this.dir, c)).join(" o ")}.`,
     );
   }
+
+  /**
+   * `get_price_history` con fechas que no están grabadas exactamente: junta las barras grabadas del
+   * mismo activo (mismos argumentos salvo las fechas) que caen dentro de la ventana pedida. Si el activo
+   * no tiene grabaciones, prueba la serie genérica, también recortada a la ventana. `null` si no queda nada.
+   */
+  private async priceHistoryInWindow(args: Record<string, unknown>): Promise<{ bars: Bar[] } | null> {
+    const from = String(args.from_date);
+    const to = String(args.to_date);
+    const rest = argsKey({ ...args, from_date: undefined, to_date: undefined });
+    const files = (await readdir(this.dir)).filter((f) => {
+      if (!f.startsWith("get_price_history__") || !f.endsWith(".json")) return false;
+      const parts = f.slice("get_price_history__".length, -".json".length).split("__");
+      return parts.filter((p) => !p.startsWith("from_date=") && !p.startsWith("to_date=")).join("__") === rest;
+    });
+    const pick = async (names: string[]): Promise<Bar[]> => {
+      const byDate = new Map<string, Bar>();
+      for (const f of names) {
+        const data = JSON.parse(await readFile(join(this.dir, f), "utf8")) as { bars?: Bar[] };
+        for (const b of data.bars ?? []) if (b.date >= from && b.date <= to) byDate.set(b.date, b);
+      }
+      return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    };
+    let bars = await pick(files);
+    if (bars.length === 0 && existsSync(join(this.dir, "get_price_history.json"))) bars = await pick(["get_price_history.json"]);
+    return bars.length > 0 ? { bars } : null;
+  }
+}
+
+interface Bar {
+  date: string;
+  [k: string]: unknown;
 }

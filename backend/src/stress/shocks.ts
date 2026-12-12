@@ -29,16 +29,27 @@ export interface ToolCall {
   tool: string;
   args: Record<string, unknown>;
   bars?: number;
+  /** Error de IOL para este símbolo: el activo queda "sin datos" en vez de cortar todo el Stress test. */
+  error?: string;
 }
 
 export function historyArgs(symbol: string, crisis: Crisis) {
   return { symbol, market: "BCBA", from_date: crisis.window.from, to_date: crisis.window.to };
 }
 
-/** Primer y último cierre del símbolo en la ventana, o null si no cotizaba (menos de 2 barras). */
+/**
+ * Primer y último cierre del símbolo en la ventana, o null si no cotizaba (menos de 2 barras) o si IOL
+ * no tiene su historia (el error queda en el log de la traza).
+ */
 async function windowCloses(mcp: McpClient, symbol: string, crisis: Crisis, log?: ToolCall[]) {
   const args = historyArgs(symbol, crisis);
-  const res = await mcp.callTool<PriceHistory>("get_price_history", args);
+  let res: PriceHistory;
+  try {
+    res = await mcp.callTool<PriceHistory>("get_price_history", args);
+  } catch (err) {
+    log?.push({ tool: "get_price_history", args, bars: 0, error: err instanceof Error ? err.message : String(err) });
+    return null;
+  }
   const bars = (res?.bars ?? []).filter((b) => Number.isFinite(b.close) && b.close > 0);
   log?.push({ tool: "get_price_history", args, bars: bars.length });
   if (bars.length < 2) return null;
