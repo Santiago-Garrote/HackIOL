@@ -40,5 +40,6 @@ main
 - **Blocked stories:** if a story is marked blocked, don't start it until its blocker is merged into the epic or milestone branch it needs.
 - **Releases:** merging a milestone into `main` triggers CI to build the Podman images and push them to GHCR, tagged with the milestone (`m0`, `m1`…).
 - **Containers:** Podman only, never Docker. Images are built from `Containerfile`s; run them locally with `podman-compose`.
+- **Infrastructure:** frontend and backend both run as Podman images on a single provider. Everything is managed through Terraform; never create or change infrastructure by hand in the provider's console.
 - **Environment:** run `nix develop` for the shared dev shell.
 - **Secrets:** `.env.example` is the template. Real values live encrypted in `secrets.enc.yaml` (sops + age, team keys in `.sops.yaml`). `nix run .#secrets` decrypts them into a local `.env`. Never commit `.env` or a private age key, and never print secret values.
