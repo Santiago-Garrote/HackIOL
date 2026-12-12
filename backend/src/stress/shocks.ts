@@ -1,5 +1,7 @@
 import type { McpClient } from "../mcp/types.js";
 import type { Crisis } from "./crises.js";
+import type { WebCitation, WebSearchOptions } from "../ai/web-search.js";
+import { suggestProxiesOnline } from "./classify-asset.js";
 import { DOLLAR_PAIRS, PROXIES, type AssetClass } from "./proxies.js";
 
 /** Lo que devuelve `get_price_history` (ver docs/info/mcp.md). */
@@ -14,6 +16,10 @@ export interface Shock {
   symbolUsed: string;
   /** Si `symbolUsed` es un proxy, el ticker que reemplaza. */
   proxy?: string;
+  /** De dónde salió el proxy: la tabla semilla `PROXIES` o una búsqueda en internet. */
+  proxySource?: "fija" | "internet";
+  /** Fuentes de la búsqueda web, si el proxy salió de internet. */
+  citations?: WebCitation[];
   first: { date: string; close: number };
   last: { date: string; close: number };
 }
@@ -53,13 +59,33 @@ export async function computeShock(
   crisis: Crisis,
   assetClass?: AssetClass,
   log?: ToolCall[],
+  opts: { web?: WebSearchOptions & { noWeb?: boolean } } = {},
 ): Promise<Shock | null> {
   const own = await windowCloses(mcp, symbol, crisis, log);
   if (own) return { pct: own.last.close / own.first.close - 1, symbolUsed: symbol, ...own };
+  const tried = new Set([symbol]);
   for (const candidate of assetClass ? PROXIES[assetClass] : []) {
-    if (candidate === symbol) continue;
+    if (tried.has(candidate)) continue;
+    tried.add(candidate);
     const w = await windowCloses(mcp, candidate, crisis, log);
-    if (w) return { pct: w.last.close / w.first.close - 1, symbolUsed: candidate, proxy: symbol, ...w };
+    if (w) return { pct: w.last.close / w.first.close - 1, symbolUsed: candidate, proxy: symbol, proxySource: "fija", ...w };
+  }
+  // Ningún proxy de la tabla semilla tiene datos: pedimos comparables a internet y los probamos en IOL.
+  if (!assetClass || assetClass === "pesos" || opts.web?.noWeb) return null;
+  const online = await suggestProxiesOnline(symbol, assetClass, crisis.window, opts.web);
+  for (const candidate of online?.symbols ?? []) {
+    if (tried.has(candidate)) continue;
+    tried.add(candidate);
+    const w = await windowCloses(mcp, candidate, crisis, log).catch(() => null);
+    if (w)
+      return {
+        pct: w.last.close / w.first.close - 1,
+        symbolUsed: candidate,
+        proxy: symbol,
+        proxySource: "internet",
+        citations: online?.citations ?? [],
+        ...w,
+      };
   }
   return null;
 }
