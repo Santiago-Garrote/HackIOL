@@ -5,6 +5,8 @@
  *
  * Sin dependencias: `fetch` directo a la Messages API. En tests se pasa `fetchImpl`.
  */
+import { askClaudeCli, claudeCliEnabled } from "./claude-cli.js";
+
 export interface WebCitation {
   url: string;
   title?: string;
@@ -33,7 +35,10 @@ export const WEB_SEARCH_MODEL = "claude-sonnet-5-5";
 /** `null` si no hay API key: el llamador usa su fallback local. Tira error si la API falla. */
 export async function askWithWebSearch(prompt: string, opts: WebSearchOptions = {}): Promise<WebAnswer | null> {
   const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) {
+    if (!opts.fetchImpl && claudeCliEnabled()) return askViaCli(prompt, opts);
+    return null;
+  }
   const doFetch = opts.fetchImpl ?? fetch;
   const res = await doFetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -62,6 +67,19 @@ export async function askWithWebSearch(prompt: string, opts: WebSearchOptions = 
     }
   }
   return { text, citations };
+}
+
+/** Modo local (`CLAUDE_CLI=1`): Claude Code con WebSearch. Las fuentes salen de las URLs del texto. */
+async function askViaCli(prompt: string, opts: WebSearchOptions): Promise<WebAnswer> {
+  const text = await askClaudeCli(prompt, {
+    webSearch: true,
+    model: opts.model ?? WEB_SEARCH_MODEL,
+    system: opts.system,
+    timeoutMs: opts.timeoutMs,
+  });
+  if (text === null) throw new Error("Claude Code (CLAUDE_CLI) no respondió");
+  const urls = [...new Set(text.match(/https?:\/\/[^\s"')\]>]+/g) ?? [])];
+  return { text, citations: urls.map((url) => ({ url })) };
 }
 
 /** Saca el primer objeto JSON de un texto (tolera ```json … ``` y texto alrededor). */
