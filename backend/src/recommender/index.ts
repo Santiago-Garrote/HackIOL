@@ -7,7 +7,8 @@ import { buildCaucionOption } from "./options/caucion.js";
 import { buildLecapOption } from "./options/lecap.js";
 import { buildMepOption, getMepRate } from "./options/mep.js";
 import { parseIntent, type Intent } from "./parse.js";
-import { comparableNetArs, rankOptions } from "./ranker.js";
+import { comparableNetArs } from "./ranker.js";
+import { rankWithRiskContext } from "./risk-context.js";
 import { tracedMcp } from "./traced-mcp.js";
 
 type Builder = (intent: Intent, mcp: McpClient, traceId: string) => Promise<Option | null>;
@@ -60,7 +61,7 @@ export async function recommend(req: RecommendRequest, rawMcp: McpClient): Promi
   // Sin dólar MEP no podemos comparar una opción en dólares con las de pesos.
   const usable = built.filter((o): o is Option => o != null && (mepRate != null || o.finalAmount.currency === "ARS"));
   const mep = mepRate ?? 0;
-  const options = rankOptions(usable, { profile: req.profile, mep });
+  const options = rankWithRiskContext(usable, { profile: req.profile, mep }, req.riskContext, traceId);
 
   traceAlternatives(traceId, built, options, mep);
   traceDecision(traceId, options, req, mep);
