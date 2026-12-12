@@ -3,6 +3,8 @@
 > **URL: [https://hackiol-frontend.ambitiouspebble-0ef5a236.eastus2.azurecontainerapps.io/](https://hackiol-frontend.ambitiouspebble-0ef5a236.eastus2.azurecontainerapps.io/)**
 >
 > Si el deploy no responde, se corre localmente en 5 minutos y sin cuenta de IOL: ver [Correrlo localmente](#correrlo-localmente).
+>
+> **Para el jurado:** [manual de uso con un recorrido de 8 minutos](docs/MANUAL-JURADO.md).
 
 Le decís cuánta plata tenés, para cuándo la necesitás y qué te preocupa. Te dice dónde ponerla según tu perfil, con el resultado neto de cada opción, y la ejecuta con tu confirmación.
 
@@ -190,6 +192,7 @@ Del plan de construcción en [`PRODUCT.md`](PRODUCT.md):
 
 ## Más información
 
+- [`docs/MANUAL-JURADO.md`](docs/MANUAL-JURADO.md): manual de uso para el jurado (recorrido y cómo correrlo).
 - [`PRODUCT.md`](PRODUCT.md): qué construimos, arquitectura, principios y plan.
 - [`docs/`](docs/index.md): reglas, cronograma, criterios de evaluación, simulador y referencia del MCP de IOL.
 - [`backend/README.md`](backend/README.md) y [`frontend/README.md`](frontend/README.md): detalle de cada parte.
