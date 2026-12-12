@@ -210,7 +210,7 @@ export interface TraceStep {
 
 export interface Trace {
   id: string;
-  kind: "recommend" | "stress" | "execute";
+  kind: "recommend" | "stress" | "execute" | "module";
   createdAt: string;
   /** Ids de trazas relacionadas (por ejemplo, la recomendación que originó una ejecución). */
   links: string[];
