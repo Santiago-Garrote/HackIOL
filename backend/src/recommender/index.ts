@@ -4,8 +4,8 @@ import type { McpClient } from "../mcp/types.js";
 import { addStep, getTrace, startTrace } from "../traces/store.js";
 import { now } from "../util.js";
 import { applyAdjustments } from "./adjustments.js";
-import { applyTaxes } from "./taxes.js";
 import { groupByProfile } from "./groups.js";
+import { applyTaxes } from "./taxes.js";
 import { buildBondArsOption } from "./options/bond-ars.js";
 import { buildBondUsdOption } from "./options/bond-usd.js";
 import { buildCaucionOption } from "./options/caucion.js";
@@ -26,10 +26,10 @@ const BUILDERS: Array<{ name: string; discardPrefix: string; build: Builder }> =
   { name: "caución", discardPrefix: "Caución descartada: ", build: buildCaucionOption },
   { name: "LECAP", discardPrefix: "LECAP descartada: ", build: buildLecapOption },
   { name: "dólar MEP", discardPrefix: "MEP descartada: ", build: buildMepOption },
+  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: buildFciOption },
   { name: "bono en pesos", discardPrefix: "Bono en pesos descartado: ", build: buildBondArsOption },
   { name: "bono en dólares", discardPrefix: "Bono en dólares descartado: ", build: buildBondUsdOption },
   { name: "dólar CCL", discardPrefix: "CCL descartada: ", build: buildCclOption },
-  { name: "FCI money market", discardPrefix: "FCI descartado: ", build: buildFciOption },
 ];
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-AR")}`;
