@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import { api, API_MODE } from "@/lib/api/client";
-import type { Trace, TraceStep } from "@/lib/contracts";
+import type { Trace } from "@/lib/contracts";
 import { ErrorNote, Spinner } from "@/components/ui";
 import { StepDetail } from "./StepDetail";
-import { formatTraceDay, formatTraceTime, STEP_HINT, STEP_LABEL, STEP_ORDER, TRACE_KIND_LABEL } from "./format";
+import { formatTraceDay, formatTraceTime, STEP_HINT, STEP_LABEL, STEP_ORDER, TRACE_KIND_LABEL, traceRows } from "./format";
 
 type HeadingLevel = 2 | 3 | 4;
 
@@ -75,40 +75,59 @@ export function TraceTimeline({
       {!trace && error == null && <Spinner label="Cargando el paso a paso…" />}
 
       {trace && trace.steps.length === 0 && <p className="text-sm text-muted">Todavía no hay pasos registrados.</p>}
-      {trace && trace.steps.length > 0 && <StepList steps={trace.steps} />}
+      {trace && trace.steps.length > 0 && <StepList trace={trace} />}
     </section>
   );
 }
 
-function StepList({ steps }: { steps: TraceStep[] }) {
+function StepList({ trace }: { trace: Trace }) {
+  const rows = traceRows(trace);
   return (
     <ol className="flex flex-col">
-      {steps.map((step, i) => {
-        const last = i === steps.length - 1;
-        const done = step.step === "outcome";
+      {rows.map((row, i) => {
+        const last = i === rows.length - 1;
+        const kind = row.type === "step" ? row.step.step : row.kind;
+        const missing = row.type === "missing";
+        const done = kind === "outcome" && !missing;
         return (
-          <li key={`${step.step}-${step.at}-${i}`} className="relative flex gap-3 pb-5 last:pb-0">
+          <li key={row.type === "step" ? `${kind}-${row.step.at}-${i}` : `missing-${kind}`} className="relative flex gap-3 pb-5 last:pb-0">
             {!last && <span aria-hidden className="absolute top-8 bottom-1 left-[13px] w-0.5 rounded-full bg-line" />}
             <span
               aria-hidden
               className={`tabular relative grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                done ? "bg-gain text-white" : "border-2 border-primary bg-surface text-primary-dark"
+                done
+                  ? "bg-gain text-white"
+                  : missing
+                    ? "border-2 border-dashed border-line bg-canvas text-muted"
+                    : "border-2 border-primary bg-surface text-primary-dark"
               }`}
             >
-              {STEP_ORDER.indexOf(step.step) + 1}
+              {STEP_ORDER.indexOf(kind) + 1}
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <p className="text-sm">
-                  <span className="font-semibold text-navy">{STEP_LABEL[step.step]}</span>
-                  <span className="text-muted"> · {STEP_HINT[step.step]}</span>
+                  <span className={`font-semibold ${missing ? "text-muted" : "text-navy"}`}>{STEP_LABEL[kind]}</span>
+                  <span className="text-muted"> · {STEP_HINT[kind]}</span>
                 </p>
-                <time dateTime={step.at} className="tabular text-xs text-muted">
-                  {formatTraceTime(step.at)}
-                </time>
+                {row.type === "step" ? (
+                  <time dateTime={row.step.at} className="tabular text-xs text-muted">
+                    {formatTraceTime(row.step.at)}
+                  </time>
+                ) : (
+                  <span className="text-xs font-semibold text-muted">
+                    {row.missing.state === "no_aplica" ? "No aplica" : "Pendiente"}
+                  </span>
+                )}
               </div>
-              <p className="mt-0.5 text-sm break-words text-ink">{step.summary}</p>
-              <StepDetail detail={step.detail} />
+              {row.type === "step" ? (
+                <>
+                  <p className="mt-0.5 text-sm break-words text-ink">{row.step.summary}</p>
+                  <StepDetail detail={row.step.detail} />
+                </>
+              ) : (
+                <p className="mt-0.5 text-sm text-muted">{row.missing.note}</p>
+              )}
             </div>
           </li>
         );
