@@ -29,7 +29,7 @@ cp env.example .env
 npm run dev
 ```
 
-Arranca en modo `MCP_MODE=fixture`: **no necesita cuenta de IOL**. Responde con respuestas reales del simulador grabadas hoy en `backend/fixtures/mcp/`.
+Arranca en modo `MCP_MODE=fixture`: **no necesita cuenta de IOL**. En vez de llamar al MCP, el backend lee respuestas reales del simulador, grabadas hoy en `backend/fixtures/mcp/`.
 
 Probalo (en Windows, desde Git Bash; o directamente desde el frontend):
 
@@ -38,7 +38,7 @@ curl http://localhost:8000/health
 curl -X POST http://localhost:8000/recommend -H "Content-Type: application/json" -d '{"text":"tengo $1.000.000 para 30 días","profile":"moderado"}'
 ```
 
-En modo fixture solo hay datos grabados para algunos montos y plazos: $1.000.000 a 30 días ("Tengo $1.000.000 para 30 días", uno de los ejemplos del frontend) trae las tres opciones. Con otros montos o plazos alguna opción puede no aparecer.
+Las respuestas grabadas cubren $1.000.000 a 30 días ("Tengo $1.000.000 para 30 días", uno de los ejemplos del frontend). Con otros montos o plazos, en modo fixture puede faltar alguna opción.
 
 ### 2. Frontend (http://localhost:3000)
 
@@ -71,6 +71,8 @@ Todas las variables y scripts están en [`backend/README.md`](backend/README.md)
 
 El backend habla con el MCP de IOL, no con la API REST, porque la API REST no tiene caución ni las tools `validate_*`.
 
+Las llama el código del Recomendador (`backend/src/recommender/options/`) y la ruta `GET /balance`:
+
 | Tool | Para qué |
 |------|----------|
 | `get_balance` | Saldo disponible para operar (`GET /balance`). |
@@ -81,11 +83,11 @@ El backend habla con el MCP de IOL, no con la API REST, porque la API REST no ti
 | `get_asset_quote` | Precios de AL30 y AL30D para calcular el dólar MEP. |
 | `validate_order` | Valida las órdenes de LECAP y de MEP antes de recomendarlas. |
 
-Cada llamada queda en la traza de la recomendación (`GET /traces/:id`). La referencia completa de las 44 tools está en [`docs/info/mcp.md`](docs/info/mcp.md).
+Cada paso del cálculo se anota en la traza de la recomendación, que se consulta en `GET /traces/:id`. La referencia completa de las 44 tools está en [`docs/info/mcp.md`](docs/info/mcp.md).
 
 ## Limitaciones conocidas
 
-- **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, así que la caución se muestra con comisión $0. `validate_order` pide la declaración jurada (DDJJ) antes de dar costos: para MEP usamos una estimación de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador, y en la LECAP la comisión no está incluida en el neto.
+- **Comisiones.** En el simulador, `validate_caucion` no informa comisiones, y `validate_order` pide la declaración jurada (DDJJ) antes de dar costos. Por eso las comisiones de MEP son una estimación de 0,5% por punta, la tarifa que IOL cobró hoy en órdenes reales del simulador; las de caución y LECAP solo se descuentan cuando IOL las informa al validar, así que el neto puede ser algo menor.
 - **Impuestos.** Los resultados son antes de impuestos.
 - **Stress test y ejecución.** En el backend, `POST /stress` y las rutas `/execute/*` todavía responden con datos simulados. El flujo completo funciona de punta a punta, pero no opera contra IOL.
 - **Trazas en memoria.** Se pierden al reiniciar el backend. El plan es guardarlas en Azure Storage.
