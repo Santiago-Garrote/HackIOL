@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { api } from "@/lib/api/client";
+import { describeError } from "@/lib/api/errors";
 import type { Profile, RecommendResponse } from "@/lib/contracts";
 import { useProfile } from "@/components/profile/ProfileProvider";
 import { Button, Card, ErrorNote, Spinner } from "@/components/ui";
@@ -76,9 +77,12 @@ function Recomendador() {
         {state.status === "error" && (
           <div role="alert" className="flex flex-col items-start gap-3">
             <ErrorNote error={state.error} />
-            <Button variant="secondary" onClick={() => recommend(state.text)}>
-              Probar de nuevo
-            </Button>
+            {/* Si el backend repregunta (422) o falta un dato, hay que cambiar el texto, no reintentar. */}
+            {describeError(state.error).kind !== "input" && (
+              <Button variant="secondary" onClick={() => recommend(state.text)}>
+                Probar de nuevo
+              </Button>
+            )}
           </div>
         )}
 
