@@ -6,7 +6,7 @@ Hackathon project.
 
 - [@Santiago-Garrote](https://github.com/Santiago-Garrote)
 - [@Santino2005](https://github.com/Santino2005)
-- [@EliseoAlanisEA](https://github.com/EliseoAlanisEA)
+- [@EliseoAlanis](https://github.com/EliseoAlanis)
 
 ## Getting started
 
