@@ -9,6 +9,7 @@ import { executeRoutes } from "./routes/execute.js";
 import { marketViewRoutes } from "./routes/market-view.js";
 import { modulesRoutes } from "./routes/modules.js";
 import { recommendRoutes } from "./routes/recommend.js";
+import { playbooksRoutes } from "./routes/playbooks.js";
 import { stressRoutes } from "./routes/stress.js";
 import { tracesRoutes } from "./routes/traces.js";
 import { BlobTraceLogger, createTraceLogger, type TraceLogger } from "./traces/index.js";
@@ -38,6 +39,7 @@ export function createApp({
   app.route("/", stressRoutes(deps));
   app.route("/", executeRoutes(deps));
   app.route("/", tracesRoutes(deps));
+  app.route("/", playbooksRoutes(deps));
   app.route("/", modulesRoutes(deps));
   app.route("/", marketViewRoutes(deps));
 
