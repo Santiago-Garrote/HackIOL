@@ -1,0 +1,13 @@
+# Local-only override: the backend answers AI searches with your Claude subscription (CLAUDE_CLI=1).
+# Use it through `scripts/claude-cli-pod.sh`; never for Azure (the image there has no Claude Code
+# and NODE_ENV=production disables CLAUDE_CLI).
+services:
+  backend:
+    environment:
+      NODE_ENV: development
+      CLAUDE_CLI: "1"
+      ANTHROPIC_API_KEY: ""
+      CLAUDE_CLI_BIN: /tmp/claude-cli/node_modules/.bin/claude
+      HOME: /tmp/claude-home
+      # Long-lived subscription token from `claude setup-token`; read from the shell, never baked in.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:?run scripts/claude-cli-pod.sh}
